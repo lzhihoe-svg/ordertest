@@ -817,7 +817,7 @@ app.get('/orders/new', requireCustomer, (req, res) => {
   <form method="post" action="/orders" enctype="multipart/form-data" id="order-form" class="stack">
     <div class="card">
       <h2>1. Job Name &amp; Products</h2>
-      <label style="margin-bottom:0.9rem">Job name <span class="req-chip">Required</span>
+      <label style="margin-bottom:0.9rem"><span class="lbl">Job name <span class="req-chip">Required</span></span>
         <input name="job_name" id="job-name" required maxlength="100" placeholder="e.g. Company Family Day Tees 2026">
       </label>
       ${matrix.html}
@@ -848,7 +848,7 @@ app.get('/orders/new', requireCustomer, (req, res) => {
         <label class="check"><input type="radio" name="delivery_method" value="pickup" checked> Self Pickup</label>
         <label class="check"><input type="radio" name="delivery_method" value="courier"> Courier Delivery</label>
       </div>
-      <label id="address-label" style="display:none">Delivery address <span class="req-chip">Required for courier</span>
+      <label id="address-label" style="display:none"><span class="lbl">Delivery address <span class="req-chip">Required for courier</span></span>
         <textarea name="delivery_address" id="delivery-address" rows="2" placeholder="Full delivery address including postcode">${V.esc(req.user.address || '')}</textarea>
       </label>
       ${plan.rush ? `
@@ -1199,7 +1199,7 @@ function paymentsCard(order, { isAdmin, top = false }) {
             <span class="muted small">Clears this order in full</span></span></label>`}
         </div>
         <div class="grid-fields">
-          <label>Receipt file (PDF or image, max 20MB) <span class="req-chip">Required</span>
+          <label><span class="lbl">Receipt file (PDF or image, max 20MB) <span class="req-chip">Required</span></span>
             <input type="file" name="receipt" accept=".pdf,.jpg,.jpeg,.png,.webp" required>
           </label>
           <label>Bank reference number (optional)
@@ -1222,7 +1222,7 @@ function paymentsCard(order, { isAdmin, top = false }) {
           ${st.halfDue > 0.005 ? `<button type="button" class="btn btn-ghost btn-sm" data-amt="${st.halfDue.toFixed(2)}">50% deposit &middot; ${V.rm(st.halfDue)}</button>` : ''}
           <button type="button" class="btn btn-ghost btn-sm" data-amt="${st.outstanding.toFixed(2)}">${st.halfDue > 0.005 ? '100% full' : 'Remaining balance'} &middot; ${V.rm(st.outstanding)}</button>
         </div>
-        <label>Bank reference / note <span class="req-chip">Required</span>
+        <label><span class="lbl">Bank reference / note <span class="req-chip">Required</span></span>
           <input name="bank_ref" required placeholder="e.g. CIMB statement ref, or CASH"></label>
         <button class="btn btn-outline" type="submit">Record Verified Payment</button>
       </form>
@@ -1308,7 +1308,7 @@ app.get('/orders/:id', requireCustomer, (req, res) => {
     <p class="muted small">You can cancel this order while it is still awaiting confirmation. Once our team confirms it and production starts, cancellation is no longer possible from here — contact us instead. Any verified payment will be refunded or converted to store credit.</p>
     <form method="post" action="/orders/${order.id}/cancel" class="stack"
       onsubmit="return confirm('Are you sure you want to cancel this order? This cannot be undone.')">
-      <label>Reason for cancellation <span class="req-chip">Required</span>
+      <label><span class="lbl">Reason for cancellation <span class="req-chip">Required</span></span>
         <input name="reason" required maxlength="300" placeholder="e.g. wrong quantity, need to change artwork">
       </label>
       <button class="btn btn-danger" type="submit">Cancel This Order</button>
@@ -1668,7 +1668,7 @@ app.get('/quotes/:id', requireCustomer, (req, res) => {
     <h2>Convert to New Order</h2>
     <p class="muted small">This places a real order at the quoted prices and generates the invoice. Artwork is required, same as a normal order.</p>
     <form method="post" action="/quotes/${q.id}/accept" enctype="multipart/form-data" class="stack">
-      <label>Job name <span class="req-chip">Required</span>
+      <label><span class="lbl">Job name <span class="req-chip">Required</span></span>
         <input name="job_name" required maxlength="100" value="${V.esc(q.job_name || '')}" placeholder="e.g. Company Family Day Tees 2026">
       </label>
       <label>Artwork zip file (max 500MB)
@@ -2194,7 +2194,7 @@ app.get('/admin/orders/:id', requireAdmin, (req, res) => {
   let actionBtn = '';
   if (PRE_CONFIRM.includes(order.status)) {
     actionBtn = `
-      <label>Estimated ready date <span class="req-chip">Required to confirm</span>
+      <label><span class="lbl">Estimated ready date <span class="req-chip">Required to confirm</span></span>
         <input type="date" name="eta_date" min="${minEta}" value="${V.esc(order.eta_date)}" ${allChecked ? 'required' : ''}>
       </label>
       <button class="btn btn-primary btn-lg" type="submit" name="action" value="confirm" ${allChecked ? '' : 'disabled'}>
@@ -2209,7 +2209,7 @@ app.get('/admin/orders/:id', requireAdmin, (req, res) => {
     actionBtn = `
       ${balance > 0 ? `<p class="muted small"><strong>Balance due: ${V.rm(balance)}.</strong> Full payment is required before the order can be marked as delivered.</p>` : ''}
       ${order.delivery_method === 'courier' ? `
-      <label>Courier tracking number <span class="req-chip">Required for courier delivery</span>
+      <label><span class="lbl">Courier tracking number <span class="req-chip">Required for courier delivery</span></span>
         <input name="tracking_no" value="${V.esc(order.tracking_no)}" required placeholder="e.g. J&amp;T / GDEX tracking no.">
       </label>` : ''}
       <button class="btn btn-primary btn-lg" type="submit" name="action" value="deliver" ${balance > 0 ? 'disabled' : ''}>Mark as Delivered</button>`;
@@ -2237,7 +2237,7 @@ app.get('/admin/orders/:id', requireAdmin, (req, res) => {
     <hr class="divider">
     <h3 class="sub-h">Found a problem? Send it back instead of cancelling</h3>
     <form method="post" action="/admin/orders/${order.id}/request-revision" class="stack">
-      <label>What must the customer fix? <span class="req-chip">Required</span>
+      <label><span class="lbl">What must the customer fix? <span class="req-chip">Required</span></span>
         <input name="reason" required maxlength="300" placeholder="e.g. artwork is low resolution — please re-upload at 300dpi">
       </label>
       <button class="btn btn-outline" type="submit">Request Revision from Customer</button>
@@ -2777,7 +2777,7 @@ app.get('/admin/customers', requireAdmin, (req, res) => {
     <p class="muted small">Shown to customers at the top of their homepage — promote products, announcements or promos. Multiple active banners rotate automatically.</p>
     <form method="post" action="/admin/banners" enctype="multipart/form-data" class="stack">
       <div class="grid-fields">
-        <label>Title <span class="req-chip">Required</span><input name="title" required maxlength="100" placeholder="e.g. New Retro Series now available!"></label>
+        <label><span class="lbl">Title <span class="req-chip">Required</span></span><input name="title" required maxlength="100" placeholder="e.g. New Retro Series now available!"></label>
         <label>Text (optional) <span class="muted small">(keep it short — max 60 characters, like the example)</span>
           <input name="body" maxlength="60" placeholder="e.g. Fresh colours, same great prices. Order yours today."></label>
         <label>Button text <span class="muted small">(default: Order Now)</span><input name="button_label" maxlength="30" placeholder="Order Now"></label>

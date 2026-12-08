@@ -766,3 +766,10 @@ tr.inactive, .product-row.inactive { opacity: 0.55; }
 .pay-st-verified { background: var(--lime-100, #ecfccb); color: var(--lime-800); }
 .pay-st-rejected { background: var(--danger-bg); color: var(--danger); }
 .pay-st-pending { background: var(--warn-bg); color: var(--warn-ink); }
+
+/* label text and its Required chip stay on one line */
+label > .lbl { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+/* bank details never break mid-name */
+.pay-box { grid-template-columns: minmax(0, max-content) 1fr; }
+.bank-box > div { white-space: nowrap; }
+@media (max-width: 680px) { .pay-box { grid-template-columns: 1fr; } .bank-box > div { white-space: normal; } }
