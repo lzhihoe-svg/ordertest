@@ -811,3 +811,6 @@ label > .lbl { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap
 @media (max-width: 680px) { .pay-box > .bank-box { flex: 1 1 100%; } .pay-box > .bank-box > div { white-space: normal; } }
 
 .tx-title { margin: 1rem 0 0.5rem; font-size: 0.95rem; font-weight: 700; color: var(--lime-800); }
+
+/* stacked (phone) tables: the 3-line payment cell stays inside the card */
+@media (max-width: 680px) { .table td.pay-cell { display: block; min-width: 0; } .pay-cell > div { width: 100%; box-sizing: border-box; } }

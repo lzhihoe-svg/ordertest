@@ -602,10 +602,10 @@ app.get(['/orders/:id/receipt', '/admin/orders/:id/receipt'], (req, res) => {
 });
 
 // Monthly statement of account as a printable / downloadable sheet.
-app.get('/account/statement', requireCustomer, (req, res) => {
+function statementDoc(req, res, cust, backHref, backLabel) {
   const ym = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : klMonth(new Date().toISOString().slice(0, 19));
-  const st = statementFor(req.user.id, ym);
-  const label = req.user.company || req.user.name;
+  const st = statementFor(cust.id, ym);
+  const label = cust.company || cust.name;
   const pdfName = `Statement ${ym} - ${label}`;
   const sheet = `
   <header class="inv-head">
@@ -624,33 +624,40 @@ app.get('/account/statement', requireCustomer, (req, res) => {
       </table>
     </div>
   </header>
-  <section class="inv-billto"><h3>Account</h3><p><strong>${V.esc(label)}</strong><br>${V.esc(req.user.name)}</p></section>
+  <section class="inv-billto"><h3>Account</h3><p><strong>${V.esc(label)}</strong><br>${V.esc(cust.name)}</p></section>
   ${statementTable(st)}
   <section class="inv-payinfo">
     <h3>Payment Info:</h3>
     <p>Bank Name: CIMB<br>Beneficiary Name: Aramega Textile Sdn Bhd<br>Account Number: 8605494198</p>
   </section>`;
-  res.send(docPage({ title: pdfName, pdfName, backHref: '/account', backLabel: 'Back to My Account', sheet }));
+  res.send(docPage({ title: pdfName, pdfName, backHref, backLabel, sheet }));
+}
+app.get('/account/statement', requireCustomer, (req, res) => statementDoc(req, res, req.user, '/account', 'Back to My Account'));
+app.get('/admin/customers/:id/statement', requireAdmin, (req, res) => {
+  const cust = db.prepare("SELECT * FROM users WHERE id = ? AND role = 'customer'").get(req.params.id);
+  if (!cust) return res.status(404).send('Customer not found');
+  statementDoc(req, res, cust, `/admin/customers/${cust.id}/account`, 'Back to Customer Account');
 });
 
-app.get('/account', requireCustomer, (req, res) => {
-  const credit = creditBalance(req.user.id);
-  const ledger = customerLedger(req.user.id);
+// Recent transactions, store credit movements and the monthly statement for one customer.
+// Shared by the customer's My Account page and the admin's customer account page.
+function financeBlock(cust, query, base) {
+  const ledger = customerLedger(cust.id);
   const nowYm = klMonth(new Date().toISOString().slice(0, 19));
   const months = [...new Set([nowYm, ...ledger.map((r) => klMonth(r.ts))])].sort().reverse();
-  const ym = months.includes(req.query.month) ? req.query.month : nowYm;
-  const st = statementFor(req.user.id, ym);
+  const ym = months.includes(query.month) ? query.month : nowYm;
+  const st = statementFor(cust.id, ym);
   // Store credit movements with a running balance, newest first.
   let cbal = 0;
-  const creditRows = db.prepare('SELECT * FROM credits WHERE customer_id = ? ORDER BY id').all(req.user.id)
+  const creditRows = db.prepare('SELECT * FROM credits WHERE customer_id = ? ORDER BY id').all(cust.id)
     .map((c) => { cbal = round2(cbal + c.amount); return { ...c, balance: cbal }; }).reverse();
   // Recent financial transactions: newest first, 10 per page.
   const recent = [...ledger].reverse();
   const pages = Math.max(1, Math.ceil(recent.length / 10));
-  const page = Math.min(Math.max(parseInt(req.query.tx, 10) || 1, 1), pages);
+  const page = Math.min(Math.max(parseInt(query.tx, 10) || 1, 1), pages);
   const pageRows = recent.slice((page - 1) * 10, page * 10);
-  const txLink = (n) => `/account?month=${ym}&tx=${n}#transactions`;
-  const finance = `
+  const txLink = (n) => `${base}?month=${ym}&tx=${n}#transactions`;
+  return `
   <div class="card" id="transactions">
     <h2>Recent Financial Transactions</h2>
     ${pageRows.length ? `<div class="table-wrap"><table class="table table-compact">
@@ -676,11 +683,11 @@ app.get('/account', requireCustomer, (req, res) => {
   </div>
   <div class="card" id="statement">
     <div class="card-head-row"><h2>Monthly Statement</h2>
-      <form method="get" action="/account" class="inline-form">
+      <form method="get" action="${base}" class="inline-form">
         <select name="month" onchange="this.form.submit()" aria-label="Statement month">
           ${months.map((m) => `<option value="${m}" ${m === ym ? 'selected' : ''}>${monthLabel(m)}</option>`).join('')}
         </select>
-        <a class="btn btn-primary btn-sm" href="/account/statement?month=${ym}&download=1" target="_blank">Download PDF Statement</a>
+        <a class="btn btn-primary btn-sm" href="${base === '/account' ? '/account/statement' : base.replace(/account$/, 'statement')}?month=${ym}&download=1" target="_blank">Download PDF Statement</a>
       </form></div>
     <div class="pay-summary">
       <div><span class="muted small">Opening Balance</span><strong>${balText(st.opening)}</strong></div>
@@ -690,6 +697,12 @@ app.get('/account', requireCustomer, (req, res) => {
     </div>
     ${statementTable(st)}
   </div>`;
+
+}
+
+app.get('/account', requireCustomer, (req, res) => {
+  const credit = creditBalance(req.user.id);
+  const finance = financeBlock(req.user, req.query, '/account');
   const body = `
   <div class="page-head"><div><h1>My Account</h1><p class="muted">${V.esc(req.user.name)} &middot; ${V.esc(req.user.company)}</p></div></div>
   <div class="grid-2">
@@ -2371,6 +2384,9 @@ app.get('/admin', requireAdmin, (req, res) => {
   for (const r of db.prepare('SELECT status, COUNT(*) AS n FROM orders GROUP BY status').all()) counts[r.status] = r.n;
   const totalCount = Object.values(counts).reduce((a, b) => a + b, 0);
   const sales = db.prepare("SELECT COALESCE(SUM(total),0) AS s FROM orders WHERE status != 'cancelled'").get().s;
+  const active = db.prepare("SELECT * FROM orders WHERE status != 'cancelled'").all();
+  const unpaidTotal = round2(active.reduce((n, o) => n + Math.max(round2(o.total - paidFor(o)), 0), 0));
+  const partialCount = active.filter((o) => { const p = paidFor(o); return p > 0.005 && o.total - p > 0.005; }).length;
   const unverified = (counts.paid || 0) + (counts.needs_revision || 0);
   const pendingPayCount = db.prepare("SELECT COUNT(*) AS n FROM payments WHERE status = 'pending'").get().n;
   const toResolve = db
@@ -2387,6 +2403,8 @@ app.get('/admin', requireAdmin, (req, res) => {
     <div class="stat-card"><a href="/admin/quotes?status=quoted" class="stat-link"><span class="stat-num">${quoteRequests}</span><span class="stat-label">Active quotations</span></a></div>
     <div class="stat-card"><span class="stat-num">${counts.confirmed || 0}</span><span class="stat-label">In production</span></div>
     <div class="stat-card"><span class="stat-num">${counts.completed || 0}</span><span class="stat-label">Ready / to deliver</span></div>
+    <div class="stat-card"><span class="stat-num">${partialCount}</span><span class="stat-label">Partially paid orders</span></div>
+    <div class="stat-card"><span class="stat-num">${V.rm(unpaidTotal)}</span><span class="stat-label">Balance unpaid</span></div>
     <div class="stat-card"><span class="stat-num">${V.rm(sales)}</span><span class="stat-label">Total order value</span></div>
   </div>`;
 
@@ -2407,7 +2425,7 @@ app.get('/admin', requireAdmin, (req, res) => {
   <div class="page-head"><div><h1>All Orders</h1><p class="muted">Review, verify and update customer orders.</p></div></div>
   ${stats}
   ${tabs}
-  ${V.ordersTable(decorate(orders), { adminView: true })}`;
+  ${V.ordersTable(decorate(orders), { adminView: true, payments: true })}`;
   render(req, res, { title: 'Admin - Orders', user: req.user, body, active: 'orders' });
 });
 
@@ -2532,6 +2550,8 @@ app.get('/admin/orders/:id', requireAdmin, (req, res) => {
     <div class="head-actions">
       ${V.statusBadge(order.status, order.partial)}
       <a class="btn btn-outline" href="/admin/orders/${order.id}/invoice" target="_blank">View Invoice</a>
+      ${receiptable(order.id) ? `<a class="btn btn-outline" href="/admin/orders/${order.id}/receipt" target="_blank">View Receipt</a>` : ''}
+      <a class="btn btn-ghost" href="/admin/customers/${order.customer_id}/account">Customer Account</a>
     </div>
   </div>
   ${refundBanner(order, { isAdmin: true })}
@@ -2933,12 +2953,42 @@ app.post('/admin/products/:id', requireAdmin, runUpload(uploadTemplate), (req, r
 
 // ---------- admin: customers, pricing & settings ----------
 
+// Admin view of one customer's account: balance owed, transactions, store credit and statements.
+app.get('/admin/customers/:id/account', requireAdmin, (req, res) => {
+  const cust = db.prepare("SELECT * FROM users WHERE id = ? AND role = 'customer'").get(req.params.id);
+  if (!cust) return res.status(404).send('Customer not found');
+  const ledger = customerLedger(cust.id);
+  const owed = ledger.length ? ledger[ledger.length - 1].balance : 0;
+  const orders = db.prepare(
+    `SELECT o.*, u.name AS customer_name, u.company AS customer_company, ${QTY_SQL}
+     FROM orders o JOIN users u ON u.id = o.customer_id WHERE o.customer_id = ? ORDER BY o.id DESC`).all(cust.id);
+  const body = `
+  <div class="page-head"><div><h1>${V.esc(cust.company || cust.name)}</h1>
+    <p class="muted">${V.esc(cust.name)}${cust.phone ? ' &middot; ' + V.esc(cust.phone) : ''} &middot; <code>${V.esc(cust.username)}</code></p></div>
+    <div class="head-actions"><a class="btn btn-ghost" href="/admin/customers">&larr; All Customers</a>
+      <a class="btn btn-outline" href="/admin/customers/${cust.id}/pricing">Set Pricing</a></div></div>
+  <div class="grid-2">
+    <div class="card"><h2>Balance Owed</h2>
+      <p class="credit-big ${owed > 0 ? 'pay-due' : ''}">${balText(owed)}</p>
+      <p class="muted small">Everything billed minus verified payments and credits.</p></div>
+    <div class="card"><h2>Store Credit</h2>
+      <p class="credit-big">${V.rm(creditBalance(cust.id))}</p>
+      <p class="muted small">Available to apply on this customer's next order.</p></div>
+  </div>
+  ${financeBlock(cust, req.query, `/admin/customers/${cust.id}/account`)}
+  <h2 style="margin-top:1.4rem">Orders</h2>
+  ${V.ordersTable(decorate(orders), { adminView: true, payments: true })}`;
+  render(req, res, { title: `Admin - ${cust.company || cust.name}`, user: req.user, body, active: 'customers' });
+});
+
 app.get('/admin/customers', requireAdmin, (req, res) => {
   const customers = db.prepare("SELECT * FROM users WHERE role = 'customer' ORDER BY active DESC, name").all();
   const rows = customers
     .map(
       (c) => {
         const credit = creditBalance(c.id);
+        const led = customerLedger(c.id);
+        const owed = led.length ? led[led.length - 1].balance : 0;
         return `<tr class="${c.active ? '' : 'inactive'}">
       <td data-label="Name"><strong>${V.esc(c.name)}</strong><div class="muted small">${V.esc(c.company)}</div></td>
       <td data-label="Username"><code>${V.esc(c.username)}</code></td>
@@ -2949,9 +2999,11 @@ app.get('/admin/customers', requireAdmin, (req, res) => {
           <button class="btn btn-outline btn-sm" type="submit">Save</button>
         </form>
       </td>
+      <td data-label="Balance Owed" class="num">${owed > 0.005 ? `<strong class="pay-due">${V.rm(owed)}</strong>` : '-'}</td>
       <td data-label="Credit" class="num">${credit > 0 ? `<strong>${V.rm(credit)}</strong>` : '-'}</td>
       <td data-label="Status">${c.active ? '<span class="badge badge-confirmed">Active</span>' : '<span class="badge">Disabled</span>'}</td>
       <td data-label="Actions" class="row-actions">
+        <a class="btn btn-primary btn-sm" href="/admin/customers/${c.id}/account">Account</a>
         <a class="btn btn-outline btn-sm" href="/admin/customers/${c.id}/pricing">Set Pricing</a>
         <details class="inline-details">
           <summary class="btn btn-ghost btn-sm">Reset Password</summary>
@@ -2991,8 +3043,8 @@ app.get('/admin/customers', requireAdmin, (req, res) => {
     </form>
   </div>
   <div class="table-wrap"><table class="table">
-    <thead><tr><th>Customer</th><th>Username</th><th>Phone</th><th class="num">Base Price (RM)</th><th class="num">Store Credit</th><th>Status</th><th>Actions</th></tr></thead>
-    <tbody>${rows || '<tr><td colspan="7" class="muted">No customers yet.</td></tr>'}</tbody>
+    <thead><tr><th>Customer</th><th>Username</th><th>Phone</th><th class="num">Base Price (RM)</th><th class="num">Balance Owed</th><th class="num">Store Credit</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="8" class="muted">No customers yet.</td></tr>'}</tbody>
   </table></div>
   <div class="card">
     <h2>Portal Settings</h2>
