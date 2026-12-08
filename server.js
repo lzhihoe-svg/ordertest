@@ -498,12 +498,12 @@ app.get('/', requireCustomer, (req, res) => {
       const st = payState(o);
       balanceDue = round2(balanceDue + st.balance);
       if (o.status === 'submitted') {
-        attention.push({ o, note: 'Payment needed — pay 50% or 100% within 3 hours of submission' });
+        attention.push({ o, note: 'Payment needed — pay 50% or 100% within 3 hours of submission', cta: 'Pay Now' });
       } else if (o.status !== 'paid' && st.outstanding > 0) {
-        attention.push({ o, note: `Balance due ${V.rm(st.outstanding)} — pay before delivery` });
+        attention.push({ o, note: `Balance due ${V.rm(st.outstanding)} — pay before delivery`, cta: 'Pay Balance' });
       }
     }
-    if (o.status === 'needs_revision') attention.push({ o, note: 'Revision requested — fix and resubmit' });
+    if (o.status === 'needs_revision') attention.push({ o, note: 'Revision requested — fix and resubmit', cta: 'Fix & Resubmit' });
   }
   const banners = db.prepare('SELECT * FROM banners WHERE active = 1 ORDER BY id DESC').all();
   const promos = db
@@ -554,9 +554,10 @@ app.get('/', requireCustomer, (req, res) => {
   <div class="grid-2">
     <div class="card">
       <h2>Needs Your Attention</h2>
-      ${attention.length ? `<ul class="attn-list">${attention.map(({ o, note }) => `
-        <li><a href="/orders/${o.id}"><strong>${V.esc(o.order_no)}</strong> &middot; ${V.esc(o.job_name)}</a>
-        <div class="action-note">&#9888; ${V.esc(note)}</div></li>`).join('')}</ul>`
+      ${attention.length ? `<ul class="attn-list">${attention.map(({ o, note, cta }) => `
+        <li><div class="attn-text"><a href="/orders/${o.id}"><strong>${V.esc(o.order_no)}</strong> &middot; ${V.esc(o.job_name)}</a>
+        <div class="action-note">&#9888; ${V.esc(note)}</div></div>
+        <a class="btn btn-sm btn-primary" href="/orders/${o.id}">${V.esc(cta)}</a></li>`).join('')}</ul>`
         : '<p class="muted">Nothing pending — you are all caught up.</p>'}
     </div>
     <div class="card">

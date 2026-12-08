@@ -773,3 +773,8 @@ label > .lbl { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap
 .pay-box { grid-template-columns: minmax(0, max-content) 1fr; }
 .bank-box > div { white-space: nowrap; }
 @media (max-width: 680px) { .pay-box { grid-template-columns: 1fr; } .bank-box > div { white-space: normal; } }
+
+/* action button on each "Needs Your Attention" item */
+.attn-list li { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; }
+.attn-text { min-width: 0; }
+.attn-list li > .btn { flex: 0 0 auto; white-space: nowrap; color: #fff; }
