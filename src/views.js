@@ -2,13 +2,14 @@
 
 const STATUS = {
   submitted: { label: 'Order Submitted', step: 1 },
+  paid: { label: 'Order Paid', step: 2 },
   needs_revision: { label: 'Revision Requested', step: 1 },
-  confirmed: { label: 'Order Confirmed', step: 2 },
-  completed: { label: 'Order Complete', step: 3 },
-  delivered: { label: 'Order Delivered', step: 4 },
+  confirmed: { label: 'Payment & Order Confirmed', step: 3 },
+  completed: { label: 'Order Complete', step: 4 },
+  delivered: { label: 'Order Delivered', step: 5 },
   cancelled: { label: 'Cancelled', step: 0 },
 };
-const STATUS_ORDER = ['submitted', 'confirmed', 'completed', 'delivered'];
+const STATUS_ORDER = ['submitted', 'paid', 'confirmed', 'completed', 'delivered'];
 
 function esc(s) {
   return String(s == null ? '' : s)
@@ -42,9 +43,10 @@ function timeline(order) {
     return `<div class="cancel-note">This order was cancelled on ${esc(fmtDate(order.cancelled_at))}.
       ${order.cancel_reason ? `Reason: ${esc(order.cancel_reason)}` : ''}</div>`;
   }
-  const current = order.status === 'needs_revision' ? 0 : STATUS_ORDER.indexOf(order.status);
+  const current = order.status === 'needs_revision' ? (order.paid_at ? 1 : 0) : STATUS_ORDER.indexOf(order.status);
   const dates = {
     submitted: order.created_at,
+    paid: order.paid_at || order.confirmed_at,
     confirmed: order.confirmed_at,
     completed: order.completed_at,
     delivered: order.delivered_at,
@@ -116,6 +118,25 @@ ${whatsapp && user && user.role === 'customer' ? `
   <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.1 8.1 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.6-6.1c-.3-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4 0-.5.1-.7l.4-.5c.1-.2.2-.3.3-.5v-.5L9.7 8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.1s.9 2.4 1 2.6a9.6 9.6 0 0 0 3.7 3.3c.5.2.9.4 1.3.5.5.2 1 .1 1.4.1.4-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2 0-.1-.2-.2-.5-.3z"/></svg>
   <span>WhatsApp Us</span>
 </a>` : ''}
+<script>
+  // Live countdowns (quotation expiry): <span class="countdown" data-exp="ms since epoch">.
+  (function () {
+    const els = document.querySelectorAll('.countdown[data-exp]');
+    if (!els.length) return;
+    function tick() {
+      const now = Date.now();
+      els.forEach((el) => {
+        const left = Number(el.dataset.exp) - now;
+        if (left <= 0) { el.textContent = 'Expired'; el.classList.add('cd-over'); return; }
+        const d = Math.floor(left / 86400000), h = Math.floor(left / 3600000) % 24,
+          m = Math.floor(left / 60000) % 60, s = Math.floor(left / 1000) % 60;
+        el.textContent = (d ? d + 'd ' : '') + String(h).padStart(2, '0') + 'h ' + String(m).padStart(2, '0') + 'm ' + String(s).padStart(2, '0') + 's';
+        el.classList.toggle('cd-soon', left < 86400000);
+      });
+    }
+    tick(); setInterval(tick, 1000);
+  })();
+</script>
 </body>
 </html>`;
 }
@@ -161,16 +182,17 @@ function ordersTable(orders, { adminView = false } = {}) {
   return `<div class="table-wrap"><table class="table">
 <thead><tr>
   <th>Order #</th><th>Job Name</th>${adminView ? '<th>Customer</th>' : ''}
-  <th>Last Update</th><th>Status</th><th>Date Submitted</th><th class="num">Total</th><th></th>
+  <th class="num">Qty</th><th>Date Submitted</th><th>Status</th><th>Last Update</th><th class="num">Total</th><th></th>
 </tr></thead>
 <tbody>
 ${orders.map((o) => `<tr>
   <td data-label="Order #"><a href="${base}${o.id}"><strong>${esc(o.order_no)}</strong></a><div class="muted small">${esc(o.invoice_no)}</div></td>
   <td data-label="Job Name">${esc(o.job_name || '-')}</td>
   ${adminView ? `<td data-label="Customer">${esc(o.customer_name)}</td>` : ''}
-  <td data-label="Last Update">${esc(fmtDate(o.updated_at || o.created_at))}</td>
-  <td data-label="Status">${statusBadge(o.status)}${o.action_note ? `<div class="action-note">&#9888; ${esc(o.action_note)}</div>` : ''}</td>
+  <td data-label="Qty" class="num">${o.total_qty != null ? Number(o.total_qty).toLocaleString('en-MY') + ' pcs' : '-'}</td>
   <td data-label="Date Submitted">${esc(fmtDate(o.created_at))}</td>
+  <td data-label="Status">${statusBadge(o.status)}${o.action_note ? `<div class="action-note">&#9888; ${esc(o.action_note)}</div>` : ''}</td>
+  <td data-label="Last Update">${esc(fmtDate(o.updated_at || o.created_at))}</td>
   <td data-label="Total" class="num">${rm(o.total)}</td>
   <td data-label=""><a class="btn btn-sm btn-outline" href="${base}${o.id}">View</a></td>
 </tr>`).join('')}

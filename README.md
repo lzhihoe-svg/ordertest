@@ -18,7 +18,7 @@ A mobile/tablet/desktop-friendly order portal for Aramega Textile Sdn Bhd custom
 **Admin side**
 - Dashboard stats (awaiting verification / in production / ready / total order value), status filter tabs incl. Cancelled, and search
 - Order verification checklist: artwork correct, product & quantity correct, payment received — **all three required before the order can be confirmed**
-- Status flow: `Order Submitted → Order Confirmed → Order Complete → Order Delivered` (+ Cancelled)
+- Status flow: `Order Submitted → Order Paid → Payment & Order Confirmed → Order Complete → Order Delivered` (+ Cancelled). An order becomes *Order Paid* as soon as the customer submits a payment
 - Manage products: base price, **bulk price tiers**, **minimum order quantity**, artwork requirements
 - Create customer logins (you set the username & password), reset passwords, enable/disable accounts
 - Set **per-customer pricing** per product (blank = base price + tiers)
@@ -26,14 +26,14 @@ A mobile/tablet/desktop-friendly order portal for Aramega Textile Sdn Bhd custom
 - Order discussion thread, admin cancellation with reason
 
 **Industry-standard flows (modelled on leading online printers)**
-- **Instant quotations**: customers generate a priced quotation themselves (their account prices + bulk tiers, auto-numbered QUO-xxxx, printable/PDF) — no waiting for admin. Quotes have a configurable validity (default 14 days) and convert into a real order + invoice in one click, with artwork required at conversion
+- **Instant quotations**: customers generate a priced quotation themselves (their account prices + bulk tiers, auto-numbered QUO-xxxx, printable/PDF) — no waiting for admin. Quotes lapse automatically after a configurable validity (default 7 days) with a live countdown shown to the customer, can be deleted by the customer, and convert into a real order + invoice in one click, with artwork required at conversion
 - **Rush orders**: optional express service with a configurable surcharge % and shorter lead time, shown live in the order total and on the invoice
 - **Artwork templates**: admin attaches a template file (AI/PDF/ZIP/PSD) per product; customers download it right from the order form
 - **Default delivery address** saved on the customer account, prefilled on courier orders
 
 **Payments, revisions & money handling**
 - **Payments ledger**: customers submit each payment with an amount + receipt file; admin verifies or rejects (with a reason); admin can also record bank-statement/cash payments manually. Orders show Total / Paid / Balance Due
-- **Full-payment rule**: verified payments must cover the full order total before the order can be confirmed (no deposits); re-checked at confirmation time
+- **50% / 100% payment**: customers never type an amount — they pick **50% deposit** or **100% full payment** (later: *remaining balance*) and attach the receipt. At least the 50% deposit must be verified before the order can be confirmed; the balance must be cleared before delivery
 - **Revision requests**: instead of cancelling a problematic order, admin sends it back as *Revision Requested* with a reason; the customer fixes artwork and **resubmits**
 - **Cancelled-with-payment resolution**: if a cancelled order has verified payments, admin must resolve it — record a **bank refund** (with transfer ref) or convert it to **store credit**
 - **Store credit**: credited amounts live on the customer's account and can be applied automatically to the next order (counts toward the deposit)
@@ -45,11 +45,11 @@ A mobile/tablet/desktop-friendly order portal for Aramega Textile Sdn Bhd custom
 **Enforced business rules**
 1. An order **cannot be submitted without artwork** — a .zip upload or a WeTransfer link is mandatory (client + server validated)
 2. Quantities must meet each product's **minimum order quantity**
-3. Needed-by date must respect the configurable **production lead time**
+3. Needed-by date must respect the **production lead time for the order quantity** (admin-editable bands, default: under 50 pcs 3 days, under 200 5, under 500 7, under 1,000 11, under 2,000 15, larger 20), counted in working days — **Sundays are skipped and cannot be picked**. Rush orders use the rush lead time instead when it is shorter
 4. **Courier delivery requires an address**; marking a courier order delivered requires a **tracking number**
 5. A customer payment submission requires an **amount + receipt file**, and cannot exceed the balance due
-6. Admin cannot tick "payment received" (or confirm) until **verified payments cover the full order total**
-7. Confirming an order requires all 3 verification checks **and an estimated ready date**; full payment is re-checked at confirm time
+6. Admin cannot tick "payment received" (or confirm) until **verified payments cover at least the 50% deposit**
+7. Confirming an order requires all 3 verification checks **and an estimated ready date**; the deposit is re-checked at confirm time
 8. **Full payment before delivery** — a courier order additionally needs a tracking number
 9. Rejecting a payment requires a reason (shown to the customer); a bank refund requires the transfer reference
 10. Customers can cancel (with a reason) **only before confirmation**; admin can cancel before completion; money on a cancelled order must be resolved (refund or credit) exactly once

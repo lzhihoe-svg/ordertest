@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS orders (
   customer_id INTEGER NOT NULL REFERENCES users(id),
   job_name TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'submitted'
-    CHECK (status IN ('submitted','needs_revision','confirmed','completed','delivered','cancelled')),
+    CHECK (status IN ('submitted','paid','needs_revision','confirmed','completed','delivered','cancelled')),
   subtotal REAL NOT NULL DEFAULT 0,
   promo_code TEXT DEFAULT '',
   discount_amount REAL NOT NULL DEFAULT 0,
@@ -264,6 +264,30 @@ ensureColumn('banners', 'image_stored_mobile', "image_stored_mobile TEXT DEFAULT
 ensureColumn('banners', 'image_name_mobile', "image_name_mobile TEXT DEFAULT ''");
 ensureColumn('quotes', 'job_name', "job_name TEXT NOT NULL DEFAULT ''");
 ensureColumn('promo_codes', 'customer_id', 'customer_id INTEGER REFERENCES users(id)');
+ensureColumn('orders', 'paid_at', 'paid_at TEXT');
+ensureColumn('quotes', 'expires_at', 'expires_at TEXT');
+
+// The "Order Paid" status was added later. SQLite cannot alter a CHECK constraint,
+// so databases created before it get their orders table rebuilt once with the new list.
+{
+  const row = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'orders'").get();
+  if (row && !row.sql.includes("'paid'")) {
+    const newSql = row.sql
+      .replace(/CREATE TABLE\s+("?)orders\1/i, 'CREATE TABLE orders_new')
+      .replace("'submitted','needs_revision'", "'submitted','paid','needs_revision'");
+    if (!newSql.includes("'paid'") || !newSql.includes('orders_new')) {
+      throw new Error('Could not migrate the orders table to add the paid status.');
+    }
+    db.pragma('foreign_keys = OFF');
+    db.transaction(() => {
+      db.exec(newSql);
+      db.exec('INSERT INTO orders_new SELECT * FROM orders');
+      db.exec('DROP TABLE orders');
+      db.exec('ALTER TABLE orders_new RENAME TO orders');
+    })();
+    db.pragma('foreign_keys = ON');
+  }
+}
 
 // ---- seed ----
 const userCount = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
@@ -364,6 +388,34 @@ if (setting('quote_valid_days', null) === null) setSetting('quote_valid_days', '
 if (setting('express_percent', null) === null) setSetting('express_percent', '20');
 if (setting('express_lead_days', null) === null) setSetting('express_lead_days', '2');
 if (setting('express_lead_days', null) === '1') setSetting('express_lead_days', '2'); // rush orders are ready 2 days after submission
+// Production lead time by order size: "under N pcs -> D working days" (Sundays excluded).
+const DEFAULT_LEAD_TIERS = [
+  { max: 50, days: 3 }, { max: 200, days: 5 }, { max: 500, days: 7 }, { max: 1000, days: 11 }, { max: 2000, days: 15 },
+];
+if (setting('lead_tiers', null) === null) setSetting('lead_tiers', JSON.stringify(DEFAULT_LEAD_TIERS));
+if (setting('lead_days_over', null) === null) setSetting('lead_days_over', '20');
+// Quotations now lapse after 7 days (was 14) — moved once, then admin-editable again.
+if (setting('quote_valid_v2', null) === null) {
+  if (setting('quote_valid_days', '14') === '14') setSetting('quote_valid_days', '7');
+  setSetting('quote_valid_v2', '1');
+}
+
+function leadTiers() {
+  try {
+    const t = JSON.parse(setting('lead_tiers', '[]'))
+      .map((x) => ({ max: parseInt(x.max, 10), days: parseInt(x.days, 10) }))
+      .filter((x) => x.max > 0 && x.days >= 0)
+      .sort((a, b) => a.max - b.max);
+    return t.length ? t : DEFAULT_LEAD_TIERS;
+  } catch (e) {
+    return DEFAULT_LEAD_TIERS;
+  }
+}
+// Working days needed for an order of `qty` pieces.
+function leadDaysFor(qty) {
+  for (const t of leadTiers()) if (qty < t.max) return t.days;
+  return parseInt(setting('lead_days_over', '20'), 10) || 20;
+}
 
 function nextInvoiceNo() {
   const next = parseInt(setting('invoice_seq', '10000'), 10) + 1;
@@ -428,6 +480,18 @@ function paidFor(order) {
   return Math.round((row.s + (order.credit_applied || 0)) * 100) / 100;
 }
 
+// Payments submitted by the customer that admin has not verified or rejected yet.
+function pendingFor(order) {
+  const row = db
+    .prepare("SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE order_id = ? AND status = 'pending'")
+    .get(order.id);
+  return Math.round(row.s * 100) / 100;
+}
+// Minimum (50%) that must be verified before an order can be confirmed.
+function depositFor(order) {
+  return Math.round(order.total * 50) / 100;
+}
+
 function creditBalance(customerId) {
   const row = db.prepare('SELECT COALESCE(SUM(amount),0) AS s FROM credits WHERE customer_id = ?').get(customerId);
   return Math.round(row.s * 100) / 100;
@@ -445,5 +509,6 @@ function touchOrder(orderId) {
 
 module.exports = {
   db, nextInvoiceNo, nextQuoteNo, randomOrderNo, priceFor, tiersFor, setting, setSetting,
-  paidFor, creditBalance, logEvent, touchOrder, PRICE_LADDER,
+  paidFor, pendingFor, depositFor, creditBalance, logEvent, touchOrder, PRICE_LADDER,
+  leadTiers, leadDaysFor, DEFAULT_LEAD_TIERS,
 };

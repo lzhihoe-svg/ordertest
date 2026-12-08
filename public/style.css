@@ -652,3 +652,74 @@ tr.inactive, .product-row.inactive { opacity: 0.55; }
   .hero-dots { left: 1.3rem; }
   .hero-btn { width: auto; }
 }
+
+/* ---------- quantity matrix (order & quotation builders) ---------- */
+.qm { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.qm-head {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 0.6rem 1rem; flex-wrap: wrap;
+  padding: 0.7rem 1rem; background: var(--lime-50); border-bottom: 1px solid var(--border);
+}
+.qm-row { display: flex; gap: 0.9rem; padding: 0.7rem 1rem; border-bottom: 1px solid var(--border); align-items: flex-start; }
+.qm-row:last-child { border-bottom: 0; }
+.qm-family { flex: 0 0 104px; font-weight: 700; padding-top: 0.55rem; letter-spacing: -0.01em; }
+.qm-cells { display: flex; flex-wrap: wrap; gap: 0.5rem; flex: 1; min-width: 0; }
+.qm-cell {
+  width: 104px; display: flex; flex-direction: column; align-items: center; gap: 0.1rem;
+  padding: 0.45rem 0.45rem 0.5rem; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: #fff; margin: 0; cursor: text; transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
+}
+.qm-cell:hover { border-color: var(--border-strong); }
+.qm-cell.has-qty { border-color: var(--lime-500); background: var(--lime-50); }
+.qm-cell.qm-off { opacity: 0.5; }
+.qm-label { font-weight: 700; font-size: 0.84rem; white-space: nowrap; }
+.qm-price { font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.qm-cell .qty-input { width: 100%; max-width: none; margin-top: 0.3rem; padding: 0.4rem 0.3rem; font-weight: 600; }
+.qm-moq { font-size: 0.68rem; color: var(--faint); }
+.totals-box { margin: 0.9rem 0 0 auto; max-width: 360px; display: flex; flex-direction: column; gap: 0.35rem; }
+.totals-box > div { display: flex; justify-content: space-between; gap: 1rem; font-variant-numeric: tabular-nums; }
+.totals-box > div > span:first-child { color: var(--muted); }
+.totals-grand { border-top: 1px solid var(--border-strong); padding-top: 0.5rem; margin-top: 0.15rem; font-size: 1.1rem; }
+.totals-grand > span:first-child { color: var(--ink) !important; font-weight: 700; }
+.lead-note { margin: 0.5rem 0 0.2rem; }
+.np-grid { gap: 1rem 1.4rem; align-items: start; }
+.np-grid textarea { min-height: 96px; }
+
+/* ---------- payment (50% / 100%) ---------- */
+.badge-paid { background: #e8f1ff; color: #1d4f91; border-color: #bcd4f5; }
+.pay-top { border-color: var(--lime-400); box-shadow: var(--ring), var(--shadow-card); }
+.pay-box { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 1.1rem; align-items: start; margin: 0.9rem 0; }
+.bank-box {
+  background: var(--lime-50); border: 1px solid var(--lime-200); border-radius: var(--radius-sm);
+  padding: 0.8rem 0.95rem; line-height: 1.7; font-size: 0.93rem;
+}
+.pay-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.7rem; }
+.pay-opt {
+  display: flex; gap: 0.6rem; align-items: flex-start; margin: 0; cursor: pointer;
+  border: 1.5px solid var(--border-strong); border-radius: var(--radius-sm); padding: 0.75rem 0.85rem; background: #fff;
+}
+.pay-opt input { width: auto; margin-top: 0.25rem; }
+.pay-opt:has(input:checked) { border-color: var(--lime-600); background: var(--lime-50); box-shadow: var(--ring); }
+.pay-opt-body { display: flex; flex-direction: column; gap: 0.05rem; }
+.pay-amt { font-size: 1.18rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.quick-amts { display: flex; gap: 0.45rem; flex-wrap: wrap; }
+
+/* ---------- quotation countdown ---------- */
+.countdown { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--lime-800); white-space: nowrap; }
+.countdown.cd-soon { color: var(--warn-ink); }
+.countdown.cd-over { color: var(--danger); }
+.expiry-bar {
+  margin-top: 0.8rem; padding: 0.6rem 0.85rem; border-radius: var(--radius-sm);
+  background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-ink);
+}
+.expiry-bar .countdown { color: var(--warn-ink); font-size: 1.05rem; }
+.mini-input { width: 92px !important; display: inline-block; text-align: center; }
+.lead-tiers { max-width: 620px; }
+
+@media (max-width: 680px) {
+  .qm-row { flex-direction: column; gap: 0.4rem; padding: 0.7rem 0.75rem; }
+  .qm-family { flex: none; padding-top: 0; }
+  .qm-cells { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
+  .qm-cell { width: auto; }
+  .totals-box { max-width: none; }
+  .pay-box { grid-template-columns: 1fr; }
+}

@@ -8,7 +8,7 @@ const bcrypt = require('bcryptjs');
 
 const {
   db, nextInvoiceNo, nextQuoteNo, randomOrderNo, priceFor, tiersFor, setting, setSetting,
-  paidFor, creditBalance, logEvent, touchOrder,
+  paidFor, pendingFor, depositFor, creditBalance, logEvent, touchOrder, leadTiers, leadDaysFor,
 } = require('./src/db');
 const V = require('./src/views');
 
@@ -110,9 +110,9 @@ function checkPromo(code, customerId) {
   return { promo: p };
 }
 
-// Rule: full payment must be VERIFIED within 3 hours of submission or the order
-// is cancelled automatically. Orders with a payment still awaiting verification
-// are spared so a slow admin check never cancels a customer who already paid.
+// Rule: a payment (50% deposit or full) must be submitted within 3 hours of submission
+// or the order is cancelled automatically. An order moves to "Order Paid" as soon as
+// the customer submits a payment, so only orders still at "Order Submitted" are swept.
 function sweepUnpaidOrders() {
   const SYSTEM = { name: 'System', role: 'admin' };
   const candidates = db
@@ -120,15 +120,12 @@ function sweepUnpaidOrders() {
               AND datetime(created_at) <= datetime('now', '-3 hours')`)
     .all();
   for (const o of candidates) {
-    const pending = db
-      .prepare("SELECT COUNT(*) AS n FROM payments WHERE order_id = ? AND status = 'pending'")
-      .get(o.id).n;
-    if (pending > 0) continue;
-    if (paidFor(o) + 0.005 >= o.total) continue;
+    if (pendingFor(o) > 0) continue;
+    if (paidFor(o) + 0.005 >= depositFor(o)) continue;
     db.prepare(`UPDATE orders SET status = 'cancelled', cancelled_at = datetime('now'),
-                cancel_reason = 'Full payment was not verified within 3 hours of submission (automatic cancellation)'
+                cancel_reason = 'No payment was received within 3 hours of submission (automatic cancellation)'
                 WHERE id = ?`).run(o.id);
-    logEvent(o.id, SYSTEM, 'cancelled', 'Automatic: full payment not verified within 3 hours');
+    logEvent(o.id, SYSTEM, 'cancelled', 'Automatic: no payment received within 3 hours');
   }
 }
 setInterval(sweepUnpaidOrders, 10 * 60 * 1000);
@@ -147,6 +144,79 @@ function fmtDay(iso) {
     day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC',
   });
 }
+
+// N working days after today in Kuala Lumpur. Sundays are skipped — we are closed.
+function addWorkingDays(n) {
+  const [y, m, d] = klDatePlus(0).split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  let left = Math.max(0, n);
+  while (left > 0) {
+    dt.setUTCDate(dt.getUTCDate() + 1);
+    if (dt.getUTCDay() !== 0) left--;
+  }
+  while (dt.getUTCDay() === 0) dt.setUTCDate(dt.getUTCDate() + 1);
+  return dt.toISOString().slice(0, 10);
+}
+function isSunday(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay() === 0;
+}
+// Add-ons (pocket, zip) ride on a garment, so they are not counted as pieces.
+const isAddOn = (name) => /^Add On/i.test(String(name));
+const QTY_SQL = `(SELECT COALESCE(SUM(i.qty),0) FROM order_items i
+  WHERE i.order_id = o.id AND i.product_name NOT LIKE 'Add On%') AS total_qty`;
+// Earliest needed-by dates for every order-size band, for the live date picker.
+function leadPlan() {
+  const mk = (days) => ({ days, date: addWorkingDays(days), label: fmtDay(addWorkingDays(days)) });
+  const expressPct = parseFloat(setting('express_percent', '20')) || 0;
+  const expressDays = parseInt(setting('express_lead_days', '2'), 10);
+  return {
+    tiers: leadTiers().map((t) => ({ max: t.max, ...mk(t.days) })),
+    over: mk(leadDaysFor(Infinity)),
+    rush: expressPct > 0 ? mk(expressDays) : null,
+  };
+}
+// Earliest date for `pieces`, rush or not. Rush never makes the date later.
+function earliestDate(pieces, isExpress) {
+  const normal = leadDaysFor(pieces);
+  const expressDays = parseInt(setting('express_lead_days', '2'), 10);
+  const days = isExpress ? Math.min(expressDays, normal) : normal;
+  return { days, date: addWorkingDays(days) };
+}
+
+// Where an order stands on money. Customers pay a 50% deposit or 100%; the rest
+// (if any) is paid before delivery.
+function payState(order) {
+  const paid = paidFor(order);
+  const pending = pendingFor(order);
+  const deposit = depositFor(order);
+  const balance = round2(Math.max(order.total - paid, 0));
+  return {
+    paid, pending, deposit, balance,
+    outstanding: round2(Math.max(order.total - paid - pending, 0)), // not covered by any payment yet
+    halfDue: round2(Math.max(deposit - paid - pending, 0)),
+    depositMet: paid + 0.005 >= deposit,
+  };
+}
+// "Order Submitted" <-> "Order Paid" follows whether the customer has a payment in
+// (awaiting verification) or a verified deposit on the order.
+function syncPaidStatus(orderId) {
+  const o = getOrder(orderId);
+  if (!o || !['submitted', 'paid'].includes(o.status)) return;
+  const st = payState(o);
+  const has = st.pending > 0 || st.depositMet;
+  if (has && o.status === 'submitted') {
+    db.prepare("UPDATE orders SET status = 'paid', paid_at = datetime('now') WHERE id = ?").run(o.id);
+  } else if (!has && o.status === 'paid') {
+    db.prepare("UPDATE orders SET status = 'submitted', paid_at = NULL WHERE id = ?").run(o.id);
+  }
+}
+const PAYABLE = ['submitted', 'paid', 'needs_revision', 'confirmed', 'completed'];
+const PRE_CONFIRM = ['submitted', 'paid'];
+const BANK_INFO = `<div class="bank-box"><span class="muted small">Pay to</span>
+  <div>Bank Name: <strong>CIMB</strong></div>
+  <div>Beneficiary Name: <strong>Aramega Textile Sdn Bhd</strong></div>
+  <div>Account Number: <strong>8605494198</strong></div></div>`;
 
 function sanitizeName(name) {
   return String(name).replace(/[^\w.\- ()]/g, '_').slice(-120);
@@ -226,16 +296,18 @@ const payChip = (s) =>
   : '<span class="badge badge-submitted">Pending Review</span>';
 
 function paymentSummary(order) {
-  const paid = paidFor(order);
-  const balance = round2(order.total - paid);
+  const st = payState(order);
   return `<div class="pay-summary">
     <div><span class="muted small">Order Total</span><strong>${V.rm(order.total)}</strong></div>
     ${order.credit_applied > 0 ? `<div><span class="muted small">Store Credit Applied</span><strong>${V.rm(order.credit_applied)}</strong></div>` : ''}
-    <div><span class="muted small">Paid (verified)</span><strong>${V.rm(paid)}</strong></div>
-    <div class="${balance > 0 ? 'pay-due' : 'pay-ok'}"><span class="muted small">Balance Due</span><strong>${V.rm(Math.max(balance, 0))}</strong></div>
+    <div><span class="muted small">Paid (verified)</span><strong>${V.rm(st.paid)}</strong></div>
+    ${st.pending > 0 ? `<div><span class="muted small">Awaiting Verification</span><strong>${V.rm(st.pending)}</strong></div>` : ''}
+    <div class="${st.balance > 0 ? 'pay-due' : 'pay-ok'}"><span class="muted small">Balance Due</span><strong>${V.rm(st.balance)}</strong></div>
   </div>
-  ${(order.status === 'submitted' || order.status === 'needs_revision') && balance > 0
-    ? '<p class="muted small"><strong>Full payment is required before the order can be confirmed.</strong></p>' : ''}`;
+  ${[...PRE_CONFIRM, 'needs_revision'].includes(order.status) && !st.depositMet
+    ? `<p class="muted small"><strong>A 50% deposit (${V.rm(st.deposit)}) or full payment must be verified before the order is confirmed.</strong> Any balance is paid before delivery.</p>`
+    : ['confirmed', 'completed'].includes(order.status) && st.balance > 0
+      ? '<p class="muted small"><strong>The balance must be paid in full before delivery.</strong></p>' : ''}`;
 }
 
 function paymentsList(order, { isAdmin }) {
@@ -273,9 +345,10 @@ function historySection(order) {
   if (!log.length) return '';
   const EVENTS = {
     submitted: 'Order submitted', resubmitted: 'Order resubmitted after revision',
-    revision_requested: 'Revision requested', confirmed: 'Order confirmed',
+    revision_requested: 'Revision requested', confirmed: 'Payment & order confirmed',
     completed: 'Order marked complete', delivered: 'Order delivered',
     cancelled: 'Order cancelled', payment_submitted: 'Payment submitted',
+    quote_deleted: 'Quotation deleted',
     payment_recorded: 'Payment recorded', payment_verified: 'Payment verified',
     payment_rejected: 'Payment rejected', refund_resolved: 'Payment resolution',
     delivery_proof: 'Delivery proof uploaded',
@@ -411,7 +484,7 @@ app.post('/account/address', requireCustomer, (req, res) => {
 app.get('/', requireCustomer, (req, res) => {
   sweepUnpaidOrders();
   const orders = db
-    .prepare('SELECT * FROM orders WHERE customer_id = ? ORDER BY id DESC')
+    .prepare(`SELECT o.*, ${QTY_SQL} FROM orders o WHERE o.customer_id = ? ORDER BY o.id DESC`)
     .all(req.user.id);
   const credit = creditBalance(req.user.id);
 
@@ -420,12 +493,14 @@ app.get('/', requireCustomer, (req, res) => {
   let inProgress = 0;
   let balanceDue = 0;
   for (const o of orders) {
-    if (['submitted', 'needs_revision', 'confirmed', 'completed'].includes(o.status)) inProgress++;
-    if (['submitted', 'confirmed', 'completed'].includes(o.status)) {
-      const bal = round2(o.total - paidFor(o));
-      if (bal > 0) {
-        balanceDue = round2(balanceDue + bal);
-        attention.push({ o, note: `Balance due ${V.rm(bal)} — pay within 3 hours of submission` });
+    if (PAYABLE.includes(o.status)) inProgress++;
+    if (['submitted', 'paid', 'confirmed', 'completed'].includes(o.status)) {
+      const st = payState(o);
+      balanceDue = round2(balanceDue + st.balance);
+      if (o.status === 'submitted') {
+        attention.push({ o, note: 'Payment needed — pay 50% or 100% within 3 hours of submission' });
+      } else if (o.status !== 'paid' && st.outstanding > 0) {
+        attention.push({ o, note: `Balance due ${V.rm(st.outstanding)} — pay before delivery` });
       }
     }
     if (o.status === 'needs_revision') attention.push({ o, note: 'Revision requested — fix and resubmit' });
@@ -534,11 +609,12 @@ app.get('/', requireCustomer, (req, res) => {
 app.get('/orders', requireCustomer, (req, res) => {
   sweepUnpaidOrders();
   const all = db
-    .prepare('SELECT * FROM orders WHERE customer_id = ? ORDER BY id DESC')
+    .prepare(`SELECT o.*, ${QTY_SQL} FROM orders o WHERE o.customer_id = ? ORDER BY o.id DESC`)
     .all(req.user.id);
   const FILTERS = [
     ['all', 'All'],
     ['submitted', 'Submitted'],
+    ['paid', 'Paid'],
     ['needs_revision', 'Revision'],
     ['confirmed', 'Confirmed'],
     ['completed', 'Complete'],
@@ -549,9 +625,10 @@ app.get('/orders', requireCustomer, (req, res) => {
   const orders = sel === 'all' ? all : all.filter((o) => o.status === sel);
   for (const o of orders) {
     if (o.status === 'needs_revision') o.action_note = 'Action needed: revise and resubmit';
-    else if (['submitted', 'confirmed', 'completed'].includes(o.status)) {
-      const balance = round2(o.total - paidFor(o));
-      if (balance > 0) o.action_note = `Balance due: ${V.rm(balance)}`;
+    else if (o.status === 'submitted') o.action_note = 'Payment needed: 50% or 100%';
+    else if (['confirmed', 'completed'].includes(o.status)) {
+      const st = payState(o);
+      if (st.outstanding > 0) o.action_note = `Balance due: ${V.rm(st.outstanding)}`;
     }
   }
   const chips = FILTERS.map(([k, label]) => {
@@ -620,25 +697,95 @@ app.get('/promo/check', requireCustomer, (req, res) => {
   });
 });
 
-// Product grouping for the order and quotation builders.
-function productGroup(p) {
-  if (/^Add On/i.test(p.name)) return 'Add Ons';
-  if (p.name === 'Flag') return 'Extra Products';
-  if (/\(Kids\)/i.test(p.name)) return 'Kids';
-  return 'Garments';
+// ---------- quantity matrix (shared by the order and quotation builders) ----------
+// Products are laid out one row per style (Roundneck, Vneck, ...) with a compact
+// cell per variant (SS, LS, SS Kids, ...), so the whole range fits on one screen.
+const SLEEVE_ABBR = { 'short sleeve': 'SS', 'long sleeve': 'LS', sleeveless: 'Sleeveless' };
+function matrixSlot(p, names) {
+  const n = p.name;
+  let m = n.match(/^(.+?) (Short Sleeve|Long Sleeve|Sleeveless)( \(Kids\))?$/i);
+  if (m) return { family: m[1], label: SLEEVE_ABBR[m[2].toLowerCase()] + (m[3] ? ' Kids' : '') };
+  if (isAddOn(n)) return { family: 'Add Ons', label: n.replace(/^Add On\s*/i, '') || n, addon: true };
+  if (/\bPants\b/i.test(n)) {
+    return { family: 'Pants', label: n.replace(/\bPants\b/i, '').replace(/[()]/g, '').trim() || 'Pants' };
+  }
+  m = n.match(/^(.+?) \(Kids\)$/i);
+  if (m) return { family: m[1], label: 'Kids' };
+  if (names.has(`${n} (Kids)`)) return { family: n, label: 'Adult' };
+  return { family: 'Extras', label: n };
 }
-const GROUP_ORDER = ['Garments', 'Kids', 'Add Ons', 'Extra Products'];
+function productMatrix(userId, prefill = {}) {
+  const products = db.prepare('SELECT * FROM products WHERE active = 1 ORDER BY id').all();
+  const names = new Set(products.map((p) => p.name));
+  const pricing = {};
+  const fams = new Map();
+  for (const p of products) {
+    const override = db
+      .prepare('SELECT price FROM customer_prices WHERE customer_id = ? AND product_id = ?')
+      .get(userId, p.id);
+    const slot = matrixSlot(p, names);
+    // Effective price resolves override/fixed/base+offset; tiers only apply without an override or fixed price.
+    pricing[p.id] = {
+      base: priceFor(userId, p.id, 1),
+      moq: p.moq,
+      tiers: override || p.fixed_price != null ? [] : tiersFor(p.id),
+      addon: !!slot.addon,
+    };
+    const start = priceFor(userId, p.id, p.moq);
+    const cell = `<label class="qm-cell${start > 0 ? '' : ' qm-off'}" title="${V.esc(p.name)}">
+        <span class="qm-label">${V.esc(slot.label)}</span>
+        <span class="qm-price" id="price_${p.id}">${start > 0 ? V.rm(start) : 'Not priced'}</span>
+        <input class="qty-input" type="number" name="qty_${p.id}" data-pid="${p.id}" min="0" step="1"
+          value="${prefill[p.id] || 0}" inputmode="numeric" aria-label="${V.esc(p.name)} quantity"${start > 0 ? '' : ' disabled'}>
+        ${p.moq > 1 ? `<span class="qm-moq">min ${p.moq}</span>` : ''}
+      </label>`;
+    if (!fams.has(slot.family)) fams.set(slot.family, []);
+    fams.get(slot.family).push(cell);
+  }
+  // Add-ons and one-off extras always sit below the garment styles.
+  for (const tail of ['Add Ons', 'Extras']) {
+    if (fams.has(tail)) { const v = fams.get(tail); fams.delete(tail); fams.set(tail, v); }
+  }
+  const html = `<div class="qm">
+    <div class="qm-head"><strong>Quantity by product</strong>
+      <span class="muted small">SS = Short Sleeve &middot; LS = Long Sleeve &middot; price is per piece</span></div>
+    ${[...fams].map(([fam, cells]) => `<div class="qm-row">
+      <div class="qm-family">${V.esc(fam)}</div>
+      <div class="qm-cells">${cells.join('')}</div>
+    </div>`).join('')}
+  </div>`;
+  return { html, pricing };
+}
+// Client-side maths shared by both builders (no template placeholders in here).
+const MATRIX_JS = `
+    const mxFmt = n => 'RM ' + n.toLocaleString('en-MY', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    function mxCalc(form, PRICING) {
+      let subtotal = 0, pieces = 0;
+      form.querySelectorAll('.qty-input').forEach(inp => {
+        const pid = inp.dataset.pid, P = PRICING[pid];
+        const qty = Math.max(0, parseInt(inp.value || '0', 10) || 0);
+        let price = P.base;
+        for (const t of P.tiers) if (Math.max(qty, P.moq) >= t.min_qty) price = t.price;
+        if (qty > 0) { subtotal += price * qty; if (!P.addon) pieces += qty; }
+        if (P.base > 0) document.getElementById('price_' + pid).textContent = mxFmt(price);
+        inp.classList.toggle('qty-bad', qty > 0 && qty < P.moq);
+        inp.closest('.qm-cell').classList.toggle('has-qty', qty > 0);
+      });
+      return { subtotal, pieces };
+    }
+    document.querySelectorAll('.qm .qty-input').forEach(inp => inp.addEventListener('focus', () => inp.select()));
+`;
+function leadTableNote() {
+  const plan = leadPlan();
+  return `Production time (working days, Sundays excluded): ${plan.tiers
+    .map((t) => `under ${t.max.toLocaleString('en-MY')} pcs &ndash; ${t.days} days`).join(' &middot; ')} &middot; ${plan.tiers[plan.tiers.length - 1].max.toLocaleString('en-MY')} pcs and above &ndash; ${plan.over.days} days.`;
+}
 
 // ---------- customer: new order ----------
 
 app.get('/orders/new', requireCustomer, (req, res) => {
-  const products = db.prepare('SELECT * FROM products WHERE active = 1 ORDER BY id').all();
-  const leadDays = parseInt(setting('lead_days', '3'), 10);
-  const minDate = klDatePlus(leadDays);
+  const plan = leadPlan();
   const expressPct = parseFloat(setting('express_percent', '20')) || 0;
-  const expressDays = parseInt(setting('express_lead_days', '2'), 10);
-  const expressMin = klDatePlus(expressDays);
-  const expressAvailable = expressPct > 0 && expressDays < leadDays;
   const credit = creditBalance(req.user.id);
 
   // Prefill quantities when re-ordering a previous order.
@@ -649,69 +796,39 @@ app.get('/orders/new', requireCustomer, (req, res) => {
       for (const i of getItems(prev.id)) prefill[i.product_id] = i.qty;
     }
   }
-
-  const pricing = {};
-  const groups = { Garments: [], Kids: [], 'Add Ons': [], 'Extra Products': [] };
-  for (const p of products) {
-    const override = db
-      .prepare('SELECT price FROM customer_prices WHERE customer_id = ? AND product_id = ?')
-      .get(req.user.id, p.id);
-    // Effective price resolves override/fixed/base+offset; tiers only apply without an override or fixed price.
-    pricing[p.id] = {
-      base: priceFor(req.user.id, p.id, 1),
-      moq: p.moq,
-      override: null,
-      tiers: override || p.fixed_price != null ? [] : tiersFor(p.id),
-    };
-    const startPrice = priceFor(req.user.id, p.id, p.moq);
-    groups[productGroup(p)].push(`<tr>
-        <td data-label="Product"><strong>${V.esc(p.name)}</strong></td>
-        <td data-label="Your Price" class="num price-cell" id="price_${p.id}">${V.rm(startPrice)} / ${V.esc(p.unit)}</td>
-        <td data-label="Quantity" class="qty-cell">
-          <input class="qty-input" type="number" name="qty_${p.id}" data-pid="${p.id}" min="0" step="1"
-            value="${prefill[p.id] || 0}" inputmode="numeric">
-        </td>
-        <td data-label="Subtotal" class="num subtotal-cell" id="sub_${p.id}">RM 0.00</td>
-      </tr>`);
-  }
-  const rows = GROUP_ORDER.filter((g) => groups[g].length)
-    .map((g) => `<tr class="prod-group"><td colspan="4">${g}</td></tr>` + groups[g].join(''))
-    .join('');
-
+  const matrix = productMatrix(req.user.id, prefill);
   const sst = parseFloat(setting('sst_percent', '0'));
   const body = `
   <div class="page-head"><div><h1>New Order</h1>
-  <p class="muted">Select products and quantities. Your invoice is generated automatically when you submit.
-  Full payment is required before production starts.</p></div></div>
+  <p class="muted">Fill in the quantities, add your artwork and choose a date. Your invoice is generated when you submit,
+  then you pay a 50% deposit or the full amount on the next page.</p></div></div>
   <form method="post" action="/orders" enctype="multipart/form-data" id="order-form" class="stack">
     <div class="card">
       <h2>1. Job Name &amp; Products</h2>
       <label style="max-width:420px; margin-bottom:0.9rem">Job name <span class="req-chip">Required</span>
         <input name="job_name" id="job-name" required maxlength="100" placeholder="e.g. Company Family Day Tees 2026">
       </label>
-      <div class="table-wrap"><table class="table order-table">
-        <thead><tr><th>Product</th><th class="num">Your Price</th><th>Quantity</th><th class="num">Subtotal</th></tr></thead>
-        <tbody>${rows}</tbody>
-        <tfoot>
-          <tr><td colspan="3" class="num total-label">Subtotal</td><td class="num" id="f-subtotal">RM 0.00</td></tr>
-          <tr id="express-row" style="display:none"><td colspan="3" class="num total-label">Rush Order Surcharge (${expressPct}%)</td><td class="num" id="f-express">RM 0.00</td></tr>
-          <tr id="disc-row" style="display:none"><td colspan="3" class="num total-label">Promo Discount</td><td class="num" id="f-disc">RM 0.00</td></tr>
-          ${sst > 0 ? `<tr><td colspan="3" class="num total-label">SST (${sst}%)</td><td class="num" id="f-sst">RM 0.00</td></tr>` : ''}
-          <tr><td colspan="3" class="num total-label"><strong>Order Total</strong></td>
-          <td class="num"><strong id="order-total">RM 0.00</strong></td></tr>
-        </tfoot>
-      </table></div>
+      ${matrix.html}
+      <div class="totals-box">
+        <div><span>Total pieces</span><strong id="f-pieces">0 pcs</strong></div>
+        <div><span>Subtotal</span><span id="f-subtotal">RM 0.00</span></div>
+        <div id="express-row" style="display:none"><span>Rush Order Surcharge (${expressPct}%)</span><span id="f-express">RM 0.00</span></div>
+        <div id="disc-row" style="display:none"><span>Promo Discount</span><span id="f-disc">RM 0.00</span></div>
+        ${sst > 0 ? `<div><span>SST (${sst}%)</span><span id="f-sst">RM 0.00</span></div>` : ''}
+        <div class="totals-grand"><span>Order Total</span><strong id="order-total">RM 0.00</strong></div>
+      </div>
     </div>
     <div class="card">
       <h2>2. Artwork Files <span class="req-chip">Required</span></h2>
       <p class="muted">Provide your artwork as <strong>either</strong> a .zip file (up to 500MB) <strong>or</strong> a WeTransfer link — one of the two, not both. Your order cannot be submitted without artwork.</p>
-      <label>Artwork zip file
-        <input type="file" name="artwork" id="artwork-file" accept=".zip">
-      </label>
-      <div class="or-divider"><span>OR</span></div>
-      <label>WeTransfer link
-        <input type="url" name="wetransfer_link" id="wetransfer-link" placeholder="https://we.tl/...">
-      </label>
+      <div class="grid-fields">
+        <label>Artwork zip file
+          <input type="file" name="artwork" id="artwork-file" accept=".zip">
+        </label>
+        <label>OR WeTransfer link
+          <input type="url" name="wetransfer_link" id="wetransfer-link" placeholder="https://we.tl/...">
+        </label>
+      </div>
     </div>
     <div class="card">
       <h2>3. Delivery</h2>
@@ -722,13 +839,14 @@ app.get('/orders/new', requireCustomer, (req, res) => {
       <label id="address-label" style="display:none">Delivery address <span class="req-chip">Required for courier</span>
         <textarea name="delivery_address" id="delivery-address" rows="2" placeholder="Full delivery address including postcode">${V.esc(req.user.address || '')}</textarea>
       </label>
-      ${expressAvailable ? `
+      ${plan.rush ? `
       <label class="check express-opt"><input type="checkbox" name="is_express" id="is-express" value="1">
-        <span><strong>Rush order</strong> (+${expressPct}% surcharge) &mdash; earliest date becomes ${V.esc(fmtDay(expressMin))} (${expressDays} day${expressDays === 1 ? '' : 's'})</span></label>` : ''}
-      <label>Needed by date <span class="req-chip">Required</span>
-        <input type="date" name="needed_by" id="needed-by" min="${minDate}" required>
+        <span><strong>Rush order</strong> (+${expressPct}% surcharge) &mdash; ready at least ${plan.rush.days} working day${plan.rush.days === 1 ? '' : 's'} from submission (earliest ${V.esc(plan.rush.label)})</span></label>` : ''}
+      <label style="max-width:320px">Needed by date <span class="req-chip">Required</span>
+        <input type="date" name="needed_by" id="needed-by" min="${plan.tiers[0].date}" required>
       </label>
-      <p class="muted small" id="lead-note">Earliest available date is ${V.esc(fmtDay(minDate))} (production lead time: ${leadDays} days).</p>
+      <p class="small lead-note" id="lead-note">Enter your quantities above to see the earliest available date.</p>
+      <p class="muted small">${leadTableNote()} We are closed on Sundays.</p>
     </div>
     ${credit > 0 ? `
     <div class="card credit-card">
@@ -738,50 +856,35 @@ app.get('/orders/new', requireCustomer, (req, res) => {
       <p class="muted small">Credit is applied up to the order total; any remainder stays in your account.</p>
     </div>` : ''}
     <div class="card">
-      <h2>${credit > 0 ? '5' : '4'}. Notes (optional)</h2>
-      <label>Order notes
-        <textarea name="notes" rows="3" placeholder="Sizes breakdown, colours, delivery instructions..."></textarea>
-      </label>
+      <h2>${credit > 0 ? '5' : '4'}. Notes &amp; Promo Code <span class="muted small" style="font-weight:400">(optional)</span></h2>
+      <div class="grid-2 np-grid">
+        <label>Order notes
+          <textarea name="notes" rows="3" placeholder="Sizes breakdown, colours, delivery instructions..."></textarea>
+        </label>
+        <div>
+          <label>Promo code
+            <input name="promo_code" id="promo-code" maxlength="30" placeholder="e.g. SAVE10" style="text-transform:uppercase" autocomplete="off">
+          </label>
+          <p class="small" id="promo-note" style="margin:0.45rem 0 0"></p>
+          <p class="muted small" style="margin:0.3rem 0 0">If we gave you a promo code, enter it here — the discount is applied on your invoice.</p>
+        </div>
+      </div>
     </div>
-    <div class="card">
-      <h2>${credit > 0 ? '6' : '5'}. Promo Code (optional)</h2>
-      <label style="max-width:300px">Promo code
-        <input name="promo_code" id="promo-code" maxlength="30" placeholder="e.g. SAVE10" style="text-transform:uppercase" autocomplete="off">
-      </label>
-      <p class="small" id="promo-note" style="margin:0.45rem 0 0"></p>
-      <p class="muted small">If we gave you a promo code, enter it here — the discount is applied on your invoice.</p>
-    </div>
-    <button class="btn btn-primary btn-lg" type="submit">Submit Order &amp; Generate Invoice</button>
+    <button class="btn btn-primary btn-lg" type="submit">Submit Order &amp; Go to Payment</button>
   </form>
   <script>
-    const PRICING = ${JSON.stringify(pricing)};
+    ${MATRIX_JS}
+    const PRICING = ${JSON.stringify(matrix.pricing)};
     const SST = ${sst};
     const EXPRESS_PCT = ${expressPct};
-    const MIN_DATE = '${minDate}';
-    const EXPRESS_MIN = '${expressMin}';
+    const LEAD = ${JSON.stringify(plan)};
     const form = document.getElementById('order-form');
     const expressBox = document.getElementById('is-express');
-    const fmt = n => 'RM ' + n.toLocaleString('en-MY', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-    function unitPrice(pid, qty) {
-      const p = PRICING[pid];
-      if (p.override != null) return p.override;
-      let price = p.base;
-      for (const t of p.tiers) if (qty >= t.min_qty) price = t.price;
-      return price;
-    }
-    let PROMO = null, promoTimer = null;
+    const fmt = mxFmt;
+    const isSun = v => new Date(v + 'T00:00:00Z').getUTCDay() === 0;
+    let PROMO = null, promoTimer = null, MIN_DATE = LEAD.tiers[0].date;
     function recalc() {
-      let subtotal = 0;
-      form.querySelectorAll('.qty-input').forEach(inp => {
-        const pid = inp.dataset.pid;
-        const qty = Math.max(0, parseInt(inp.value || '0', 10));
-        const price = unitPrice(pid, Math.max(qty, PRICING[pid].moq));
-        const sub = qty > 0 ? price * qty : 0;
-        subtotal += sub;
-        document.getElementById('price_' + pid).firstChild.textContent = fmt(price) + ' ';
-        document.getElementById('sub_' + pid).textContent = fmt(sub);
-        inp.classList.toggle('qty-bad', qty > 0 && qty < PRICING[pid].moq);
-      });
+      const { subtotal, pieces } = mxCalc(form, PRICING);
       const isExpress = expressBox && expressBox.checked;
       const expressAmt = isExpress ? subtotal * EXPRESS_PCT / 100 : 0;
       // Same math as the server: discount on subtotal+rush, SST after discount.
@@ -789,14 +892,14 @@ app.get('/orders/new', requireCustomer, (req, res) => {
       const disc = PROMO ? Math.min(PROMO.kind === 'percent' ? chargeBase * PROMO.value / 100 : PROMO.value, chargeBase) : 0;
       const sstAmt = (chargeBase - disc) * SST / 100;
       const total = chargeBase - disc + sstAmt;
-      const elS = document.getElementById('f-subtotal');
-      if (elS) elS.textContent = fmt(subtotal);
+      document.getElementById('f-pieces').textContent = pieces.toLocaleString('en-MY') + ' pcs';
+      document.getElementById('f-subtotal').textContent = fmt(subtotal);
       const rowE = document.getElementById('express-row');
-      if (rowE) { rowE.style.display = isExpress ? '' : 'none';
-        document.getElementById('f-express').textContent = fmt(expressAmt); }
+      rowE.style.display = isExpress ? '' : 'none';
+      document.getElementById('f-express').textContent = fmt(expressAmt);
       const rowD = document.getElementById('disc-row');
-      if (rowD) { rowD.style.display = disc > 0 ? '' : 'none';
-        document.getElementById('f-disc').textContent = '- ' + fmt(disc); }
+      rowD.style.display = disc > 0 ? '' : 'none';
+      document.getElementById('f-disc').textContent = '- ' + fmt(disc);
       const elT = document.getElementById('f-sst');
       if (elT) elT.textContent = fmt(sstAmt);
       document.getElementById('order-total').textContent = fmt(total);
@@ -805,8 +908,28 @@ app.get('/orders/new', requireCustomer, (req, res) => {
         note.className = 'small promo-ok';
         note.innerHTML = PROMO.label + ' &mdash; <strong>new total after discount: ' + fmt(total) + '</strong>';
       }
+      // Earliest needed-by date depends on how many pieces are ordered.
+      let L = LEAD.over;
+      for (const t of LEAD.tiers) if (pieces < t.max) { L = t; break; }
+      const rushWins = isExpress && LEAD.rush && LEAD.rush.days < L.days;
+      const use = rushWins ? LEAD.rush : L;
+      MIN_DATE = use.date;
       const nb = document.getElementById('needed-by');
-      nb.min = isExpress ? EXPRESS_MIN : MIN_DATE;
+      nb.min = MIN_DATE;
+      const ln = document.getElementById('lead-note');
+      const tooEarly = nb.value && nb.value < MIN_DATE;
+      const sunday = nb.value && isSun(nb.value);
+      nb.classList.toggle('qty-bad', !!(tooEarly || sunday));
+      if (pieces === 0) {
+        ln.className = 'small lead-note';
+        ln.textContent = 'Enter your quantities above to see the earliest available date.';
+      } else {
+        ln.className = 'small lead-note ' + (tooEarly || sunday ? 'promo-bad' : 'promo-ok');
+        ln.innerHTML = (rushWins ? 'Rush order: earliest' : 'Earliest') + ' available date for <strong>' + pieces.toLocaleString('en-MY') +
+          ' pcs</strong> is <strong>' + use.label + '</strong> (' + use.days + ' working days from today)' +
+          (isExpress && !rushWins ? ' — rush gives no earlier date for this quantity' : '') + '.' +
+          (tooEarly ? ' Please pick a later date.' : sunday ? ' We are closed on Sundays — please pick another day.' : '');
+      }
     }
     const promoInput = document.getElementById('promo-code');
     function checkPromoCode() {
@@ -824,6 +947,7 @@ app.get('/orders/new', requireCustomer, (req, res) => {
     }
     promoInput.addEventListener('input', () => { clearTimeout(promoTimer); promoTimer = setTimeout(checkPromoCode, 350); });
     form.addEventListener('input', recalc);
+    form.addEventListener('change', recalc);
     recalc();
     form.addEventListener('submit', (e) => {
       const problems = [];
@@ -839,7 +963,10 @@ app.get('/orders/new', requireCustomer, (req, res) => {
       if (hasFile && hasLink) problems.push('Provide EITHER the zip file OR the WeTransfer link, not both.');
       const courier = form.querySelector('input[name="delivery_method"]:checked').value === 'courier';
       if (courier && !document.getElementById('delivery-address').value.trim()) problems.push('Delivery address is required for courier delivery.');
-      if (!document.getElementById('needed-by').value) problems.push('Please choose a needed-by date.');
+      const nbv = document.getElementById('needed-by').value;
+      if (!nbv) problems.push('Please choose a needed-by date.');
+      else if (nbv < MIN_DATE) problems.push('The needed-by date is too early for this quantity. See the earliest available date under Delivery.');
+      else if (isSun(nbv)) problems.push('We are closed on Sundays. Please choose another needed-by date.');
       if (problems.length) { e.preventDefault(); alert(problems.join('\\n')); }
     });
     document.getElementById('artwork-file').addEventListener('change', function(){
@@ -904,19 +1031,19 @@ app.post('/orders', requireCustomer, runUpload(uploadArtwork), (req, res) => {
   if (method === 'courier' && !address) return fail('Delivery address is required for courier delivery.');
 
   // Rush order: shorter lead time, surcharge applied — only when enabled in settings.
-  const leadDays = parseInt(setting('lead_days', '3'), 10);
   const expressPct = parseFloat(setting('express_percent', '20')) || 0;
-  const expressDays = parseInt(setting('express_lead_days', '2'), 10);
-  const isExpress = !!req.body.is_express && expressPct > 0 && expressDays < leadDays;
+  const isExpress = !!req.body.is_express && expressPct > 0;
 
-  // Rule: needed-by date is required and must respect the (rush or normal) lead time.
-  const effectiveLead = isExpress ? expressDays : leadDays;
-  const minDate = klDatePlus(effectiveLead);
+  // Rule: the needed-by date must respect the lead time for this order size
+  // (working days, Sundays excluded) and cannot itself fall on a Sunday.
+  const pieces = items.reduce((n, i) => n + (isAddOn(i.product.name) ? 0 : i.qty), 0);
+  const lead = earliestDate(pieces, isExpress);
   const neededBy = String(req.body.needed_by || '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(neededBy)) return fail('Please choose a needed-by date.');
-  if (neededBy < minDate) {
-    return fail(`The earliest available date is ${fmtDay(minDate)} (${isExpress ? 'rush' : 'production'} lead time: ${effectiveLead} days).`);
+  if (neededBy < lead.date) {
+    return fail(`The earliest available date for ${pieces} pcs is ${fmtDay(lead.date)} (${lead.days} working days from today${isExpress ? ', rush order' : ''}).`);
   }
+  if (isSunday(neededBy)) return fail('We are closed on Sundays. Please choose another needed-by date.');
 
   const subtotal = round2(items.reduce((s, i) => s + i.lineTotal, 0));
   const expressAmount = isExpress ? round2((subtotal * expressPct) / 100) : 0;
@@ -970,8 +1097,9 @@ app.post('/orders', requireCustomer, runUpload(uploadArtwork), (req, res) => {
     logEvent(id, req.user, 'submitted', creditApplied > 0 ? `Store credit applied: ${V.rm(creditApplied)}` : '');
     return id;
   })();
+  syncPaidStatus(orderId);
 
-  flash(req, 'success', 'Order submitted! Your invoice has been generated. Please make FULL payment and upload your bank receipt — unverified orders are cancelled automatically after 3 hours.');
+  flash(req, 'success', 'Order submitted! Your invoice has been generated. Now pay a 50% deposit or the full amount below and upload your bank receipt — orders with no payment are cancelled automatically after 3 hours.');
   res.redirect(`/orders/${orderId}`);
 });
 
@@ -1003,7 +1131,7 @@ function itemsCard(order, notesLabel) {
 
 function artworkCard(order, { isAdmin }) {
   const artwork = getFiles(order.id, 'artwork');
-  const canEdit = !isAdmin && (order.status === 'submitted' || order.status === 'needs_revision');
+  const canEdit = !isAdmin && [...PRE_CONFIRM, 'needs_revision'].includes(order.status);
   return `
   <div class="card">
     <h2>Artwork</h2>
@@ -1030,39 +1158,63 @@ function artworkCard(order, { isAdmin }) {
   </div>`;
 }
 
-function paymentsCard(order, { isAdmin }) {
-  // Once confirmed, payment has been fully verified — no further customer payments.
-  const canPay = !isAdmin && ['submitted', 'needs_revision'].includes(order.status);
+function paymentsCard(order, { isAdmin, top = false }) {
+  const st = payState(order);
+  const canPay = !isAdmin && PAYABLE.includes(order.status) && st.outstanding > 0.005;
+  const depositOpen = st.halfDue > 0.005;
   return `
-  <div class="card">
-    <h2>Payments</h2>
+  <div class="card${top ? ' pay-top' : ''}" id="payment">
+    <h2>${top ? 'Payment' : 'Payments'}${canPay && PRE_CONFIRM.includes(order.status) ? ' <span class="req-chip">Action needed</span>' : ''}</h2>
     ${paymentSummary(order)}
-    ${paymentsList(order, { isAdmin })}
     ${canPay ? `
-    <details class="upload-details">
-      <summary>Submit a payment</summary>
-      <form method="post" action="/orders/${order.id}/payment" enctype="multipart/form-data" class="stack">
-        <label>Amount paid (RM) <span class="req-chip">Required</span>
-          <input name="amount" type="number" step="0.01" min="0.01" required placeholder="e.g. 500.00">
-        </label>
-        <label>Receipt file (PDF or image, max 20MB) <span class="req-chip">Required</span>
-          <input type="file" name="receipt" accept=".pdf,.jpg,.jpeg,.png,.webp" required>
-        </label>
-        <label>Bank reference number (optional)
-          <input name="bank_ref" placeholder="e.g. CIMB ref no.">
-        </label>
-        <button class="btn btn-outline" type="submit">Submit Payment for Verification</button>
+    <div class="pay-box">
+      ${BANK_INFO}
+      <form method="post" action="/orders/${order.id}/payment" enctype="multipart/form-data" class="stack pay-form">
+        <div class="pay-options">
+          ${depositOpen ? `
+          <label class="pay-opt"><input type="radio" name="pay_option" value="half">
+            <span class="pay-opt-body"><strong>50% Deposit</strong><span class="pay-amt">${V.rm(st.halfDue)}</span>
+            <span class="muted small">Balance of ${V.rm(round2(st.outstanding - st.halfDue))} is paid before delivery</span></span></label>
+          <label class="pay-opt"><input type="radio" name="pay_option" value="full" checked>
+            <span class="pay-opt-body"><strong>100% Full Payment</strong><span class="pay-amt">${V.rm(st.outstanding)}</span>
+            <span class="muted small">Nothing more to pay later</span></span></label>` : `
+          <label class="pay-opt"><input type="radio" name="pay_option" value="full" checked>
+            <span class="pay-opt-body"><strong>Remaining Balance</strong><span class="pay-amt">${V.rm(st.outstanding)}</span>
+            <span class="muted small">Clears this order in full</span></span></label>`}
+        </div>
+        <div class="grid-fields">
+          <label>Receipt file (PDF or image, max 20MB) <span class="req-chip">Required</span>
+            <input type="file" name="receipt" accept=".pdf,.jpg,.jpeg,.png,.webp" required>
+          </label>
+          <label>Bank reference number (optional)
+            <input name="bank_ref" placeholder="e.g. CIMB ref no.">
+          </label>
+        </div>
+        <button class="btn btn-primary" type="submit">Submit Payment for Verification</button>
       </form>
-    </details>` : ''}
-    ${isAdmin && order.status !== 'cancelled' && order.status !== 'delivered' ? `
+    </div>` : ''}
+    ${!isAdmin && PAYABLE.includes(order.status) && st.pending > 0 && st.outstanding <= 0.005
+      ? '<p class="small promo-ok"><strong>Thank you — your payment is with our team for verification.</strong></p>' : ''}
+    ${paymentsList(order, { isAdmin })}
+    ${isAdmin && order.status !== 'cancelled' && order.status !== 'delivered' && st.balance > 0 ? `
     <details class="upload-details">
       <summary>Record a payment manually (bank statement / cash)</summary>
       <form method="post" action="/admin/orders/${order.id}/payments" class="stack">
-        <label>Amount (RM)<input name="amount" type="number" step="0.01" min="0.01" required></label>
+        <label>Amount (RM)
+          <input name="amount" id="adm-pay-amount" type="number" step="0.01" min="0.01" required></label>
+        <div class="quick-amts">
+          ${st.halfDue > 0.005 ? `<button type="button" class="btn btn-ghost btn-sm" data-amt="${st.halfDue.toFixed(2)}">50% deposit &middot; ${V.rm(st.halfDue)}</button>` : ''}
+          <button type="button" class="btn btn-ghost btn-sm" data-amt="${st.outstanding.toFixed(2)}">${st.halfDue > 0.005 ? '100% full' : 'Remaining balance'} &middot; ${V.rm(st.outstanding)}</button>
+        </div>
         <label>Bank reference / note <span class="req-chip">Required</span>
           <input name="bank_ref" required placeholder="e.g. CIMB statement ref, or CASH"></label>
         <button class="btn btn-outline" type="submit">Record Verified Payment</button>
       </form>
+      <script>
+        document.querySelectorAll('.quick-amts [data-amt]').forEach(b => b.addEventListener('click', () => {
+          document.getElementById('adm-pay-amount').value = b.dataset.amt;
+        }));
+      </script>
     </details>` : ''}
   </div>`;
 }
@@ -1100,6 +1252,8 @@ function refundBanner(order, { isAdmin }) {
 app.get('/orders/:id', requireCustomer, (req, res) => {
   const order = getOrder(req.params.id);
   if (!order || order.customer_id !== req.user.id) return res.status(404).send('Order not found');
+  // While money is still owed, the payment section leads the page.
+  const payTop = PAYABLE.includes(order.status) && payState(order).outstanding > 0.005;
   const body = `
   <div class="page-head">
     <div><h1>Order ${V.esc(order.order_no)}</h1><p class="muted">${order.job_name ? `<strong>${V.esc(order.job_name)}</strong> &middot; ` : ''}Submitted ${V.esc(V.fmtDate(order.created_at))} &middot; Last update ${V.esc(V.fmtDate(order.updated_at || order.created_at))}</p></div>
@@ -1119,19 +1273,20 @@ app.get('/orders/:id', requireCustomer, (req, res) => {
     </form>
   </div>` : ''}
   ${refundBanner(order, { isAdmin: false })}
-  ${order.status === 'submitted' && round2(order.total - paidFor(order)) > 0 ? `
-  <div class="flash err"><strong>Payment deadline:</strong> full payment must be made and verified within 3 hours of submission, or this order is cancelled automatically.</div>` : ''}
+  ${order.status === 'submitted' ? `
+  <div class="flash err"><strong>Payment deadline:</strong> pay a 50% deposit or the full amount and upload your receipt within 3 hours of submission, or this order is cancelled automatically.</div>` : ''}
+  ${payTop ? paymentsCard(order, { isAdmin: false, top: true }) : ''}
   <div class="card"><h2>Order Status</h2>${V.timeline(order)}</div>
   ${historySection(order)}
   <div class="grid-2">
     ${itemsCard(order, 'Notes')}
     ${deliveryCard(order, getFiles(order.id, 'delivery'))}
   </div>
-  ${order.status !== 'cancelled' ? `<div class="grid-2">
+  ${order.status !== 'cancelled' ? (payTop ? artworkCard(order, { isAdmin: false }) : `<div class="grid-2">
     ${artworkCard(order, { isAdmin: false })}
     ${paymentsCard(order, { isAdmin: false })}
-  </div>` : ''}
-  ${order.status === 'submitted' ? `
+  </div>`) : ''}
+  ${PRE_CONFIRM.includes(order.status) ? `
   <div class="card cancel-card">
     <h2>Cancel Order</h2>
     <p class="muted small">You can cancel this order while it is still awaiting confirmation. Once our team confirms it and production starts, cancellation is no longer possible from here — contact us instead. Any verified payment will be refunded or converted to store credit.</p>
@@ -1149,7 +1304,7 @@ app.get('/orders/:id', requireCustomer, (req, res) => {
 app.post('/orders/:id/artwork', requireCustomer, runUpload(uploadArtwork), (req, res) => {
   const order = getOrder(req.params.id);
   if (!order || order.customer_id !== req.user.id) return res.status(404).send('Order not found');
-  if (order.status !== 'submitted' && order.status !== 'needs_revision') {
+  if (![...PRE_CONFIRM, 'needs_revision'].includes(order.status)) {
     flash(req, 'error', 'Artwork can only be changed while the order is awaiting confirmation or revision.');
     return res.redirect(`/orders/${order.id}`);
   }
@@ -1168,7 +1323,7 @@ app.post('/orders/:id/artwork', requireCustomer, runUpload(uploadArtwork), (req,
 app.post('/orders/:id/wetransfer', requireCustomer, (req, res) => {
   const order = getOrder(req.params.id);
   if (!order || order.customer_id !== req.user.id) return res.status(404).send('Order not found');
-  if (order.status !== 'submitted' && order.status !== 'needs_revision') {
+  if (![...PRE_CONFIRM, 'needs_revision'].includes(order.status)) {
     flash(req, 'error', 'Artwork can only be changed while the order is awaiting confirmation or revision.');
     return res.redirect(`/orders/${order.id}`);
   }
@@ -1183,7 +1338,8 @@ app.post('/orders/:id/wetransfer', requireCustomer, (req, res) => {
   res.redirect(`/orders/${order.id}`);
 });
 
-// Customer submits a payment with amount + receipt; it goes to admin for verification.
+// Customer submits a payment — a 50% deposit or the full/remaining amount — with the
+// receipt; it goes to admin for verification. The amount is worked out by the server.
 app.post('/orders/:id/payment', requireCustomer, runUpload(uploadReceipt), (req, res) => {
   const order = getOrder(req.params.id);
   if (!order || order.customer_id !== req.user.id) return res.status(404).send('Order not found');
@@ -1192,30 +1348,31 @@ app.post('/orders/:id/payment', requireCustomer, runUpload(uploadReceipt), (req,
     flash(req, 'error', msg);
     return res.redirect(`/orders/${order.id}`);
   };
-  // Rule: payments can only be submitted before confirmation — a confirmed order
-  // already has its full payment verified.
-  if (!['submitted', 'needs_revision'].includes(order.status)) {
-    return bad('This order is already confirmed with payment verified — no further payments are needed.');
+  if (!PAYABLE.includes(order.status)) return bad('This order no longer accepts payments.');
+  const st = payState(order);
+  if (st.outstanding <= 0.005) {
+    return bad(st.pending > 0
+      ? 'Your payment is already with our team for verification — nothing more to pay right now.'
+      : 'This order is already paid in full.');
   }
-  const amount = round2(parseFloat(req.body.amount));
-  if (isNaN(amount) || amount <= 0) return bad('Enter the amount you paid (greater than 0).');
+  const half = req.body.pay_option === 'half';
+  if (half && st.halfDue <= 0.005) return bad('The 50% deposit is already covered. Please pay the remaining balance.');
+  const amount = half ? st.halfDue : st.outstanding;
+  const label = half ? '50% deposit' : st.halfDue > 0.005 ? '100% full payment' : 'Remaining balance';
   // Rule: a payment submission must include the receipt file as proof.
   if (!req.file) return bad('Please attach your bank receipt file.');
-  const balance = round2(order.total - paidFor(order));
-  if (amount > balance + 0.005) {
-    return bad(`That amount (${V.rm(amount)}) is more than the balance due (${V.rm(balance)}). Enter the correct amount, or contact us if you overpaid.`);
-  }
   const ref = String(req.body.bank_ref || '').trim().slice(0, 200);
   db.transaction(() => {
     const fInfo = db
       .prepare('INSERT INTO files (order_id, kind, stored_name, original_name, size) VALUES (?,?,?,?,?)')
       .run(order.id, 'receipt', req.file.filename, req.file.originalname, req.file.size);
     db.prepare(
-      "INSERT INTO payments (order_id, amount, bank_ref, status, source, file_id) VALUES (?,?,?,'pending','customer',?)"
-    ).run(order.id, amount, ref, fInfo.lastInsertRowid);
-    logEvent(order.id, req.user, 'payment_submitted', `${V.rm(amount)}${ref ? ' ref ' + ref : ''}`);
+      "INSERT INTO payments (order_id, amount, bank_ref, note, status, source, file_id) VALUES (?,?,?,?,'pending','customer',?)"
+    ).run(order.id, amount, ref, label, fInfo.lastInsertRowid);
+    logEvent(order.id, req.user, 'payment_submitted', `${label}: ${V.rm(amount)}${ref ? ' ref ' + ref : ''}`);
+    syncPaidStatus(order.id);
   })();
-  flash(req, 'success', `Payment of ${V.rm(amount)} submitted. Our team will verify it shortly.`);
+  flash(req, 'success', `${label} of ${V.rm(amount)} submitted. Our team will verify it shortly.`);
   res.redirect(`/orders/${order.id}`);
 });
 
@@ -1228,6 +1385,7 @@ app.post('/orders/:id/resubmit', requireCustomer, (req, res) => {
     return res.redirect(`/orders/${order.id}`);
   }
   db.prepare("UPDATE orders SET status = 'submitted' WHERE id = ?").run(order.id);
+  syncPaidStatus(order.id);
   logEvent(order.id, req.user, 'resubmitted', '');
   flash(req, 'success', 'Order resubmitted. Our team will check it again.');
   res.redirect(`/orders/${order.id}`);
@@ -1237,7 +1395,7 @@ app.post('/orders/:id/cancel', requireCustomer, (req, res) => {
   const order = getOrder(req.params.id);
   if (!order || order.customer_id !== req.user.id) return res.status(404).send('Order not found');
   // Rule: customers can cancel only while the order is still awaiting confirmation.
-  if (order.status !== 'submitted') {
+  if (!PRE_CONFIRM.includes(order.status)) {
     flash(req, 'error', 'This order has already been confirmed and can no longer be cancelled from here. Please contact us.');
     return res.redirect(`/orders/${order.id}`);
   }
@@ -1271,31 +1429,60 @@ const QSTATUS = {
   accepted: { label: 'Accepted', badge: 'badge-completed' },
   declined: { label: 'Declined', badge: 'badge-cancelled' },
 };
+// A quotation lapses exactly N days after it was generated (older rows fall back
+// to the end of their valid-until day).
+function quoteExpMs(q) {
+  if (q.expires_at) return Date.parse(q.expires_at.replace(' ', 'T') + 'Z');
+  if (q.valid_until) return Date.parse(q.valid_until + 'T23:59:59+08:00');
+  return Infinity;
+}
+function quoteExpired(q) {
+  return q.status === 'quoted' && Date.now() > quoteExpMs(q);
+}
+function fmtMs(ms) {
+  return V.fmtDate(new Date(ms).toISOString().slice(0, 19).replace('T', ' '));
+}
 function qBadge(q) {
-  if (q.status === 'quoted' && q.valid_until && q.valid_until < klDatePlus(0)) {
-    return '<span class="badge badge-cancelled">Expired</span>';
-  }
+  if (quoteExpired(q)) return '<span class="badge badge-cancelled">Expired</span>';
   return `<span class="badge ${QSTATUS[q.status].badge}">${QSTATUS[q.status].label}</span>`;
+}
+function quotePieces(q) {
+  return getQuoteItems(q.id).reduce((n, i) => n + (isAddOn(i.description) ? 0 : i.qty), 0);
+}
+// Time left on an active quotation, ticking down live.
+function qCountdown(q) {
+  if (q.status !== 'quoted') return '<span class="muted">&ndash;</span>';
+  if (quoteExpired(q)) return `<span class="muted small">Expired ${V.esc(fmtMs(quoteExpMs(q)))}</span>`;
+  return `<span class="countdown" data-exp="${quoteExpMs(q)}">&hellip;</span>`;
 }
 
 function quotesTable(quotes, admin) {
   if (!quotes.length) return '<div class="empty">No quotations yet.</div>';
   const base = admin ? '/admin/quotes/' : '/quotes/';
   return `<div class="table-wrap"><table class="table">
-    <thead><tr><th>Quote #</th>${admin ? '<th>Customer</th>' : ''}<th>Date</th><th>Valid Until</th><th class="num">Total</th><th>Status</th><th></th></tr></thead>
+    <thead><tr><th>Quote #</th>${admin ? '<th>Customer</th>' : ''}<th>Date</th><th>Expires In</th><th class="num">Total</th><th>Status</th><th></th></tr></thead>
     <tbody>${quotes
-      .map(
-        (q) => `<tr>
+      .map((q) => {
+        const live = q.status === 'quoted' && !quoteExpired(q);
+        return `<tr>
       <td data-label="Quote #"><a href="${base}${q.id}"><strong>${V.esc(q.quote_no)}</strong></a>
         <div class="muted small">${V.esc(q.job_name || q.title)}</div></td>
       ${admin ? `<td data-label="Customer">${V.esc(q.customer_company || q.customer_name)}</td>` : ''}
       <td data-label="Date">${V.esc(V.fmtDate(q.created_at))}</td>
-      <td data-label="Valid Until">${V.esc(fmtDay(q.valid_until))}</td>
+      <td data-label="Expires In">${qCountdown(q)}</td>
       <td data-label="Total" class="num">${V.rm(q.total)}</td>
       <td data-label="Status">${qBadge(q)}</td>
-      <td data-label=""><a class="btn btn-sm btn-outline" href="${base}${q.id}">View</a></td>
-    </tr>`
-      )
+      <td data-label="" class="row-actions">
+        <a class="btn btn-sm btn-outline" href="${base}${q.id}">View</a>
+        ${admin ? (q.order_id ? `<a class="btn btn-sm btn-ghost" href="/admin/orders/${q.order_id}">Order</a>` : '') : `
+        ${live ? `<a class="btn btn-sm btn-primary" href="/quotes/${q.id}#convert">Convert to New Order</a>` : ''}
+        ${q.order_id ? `<a class="btn btn-sm btn-ghost" href="/orders/${q.order_id}">View Order</a>` : `
+        <form method="post" action="/quotes/${q.id}/delete" class="inline-form"
+          onsubmit="return confirm('Delete quotation ${V.esc(q.quote_no)}? This cannot be undone.')">
+          <button class="btn btn-sm btn-danger" type="submit">Delete</button></form>`}`}
+      </td>
+    </tr>`;
+      })
       .join('')}</tbody></table></div>`;
 }
 
@@ -1326,47 +1513,22 @@ app.get('/quotes', requireCustomer, (req, res) => {
               FROM quotes q JOIN users u ON u.id = q.customer_id
               WHERE q.customer_id = ? ORDER BY q.id DESC`)
     .all(req.user.id);
-  const products = db.prepare('SELECT * FROM products WHERE active = 1 ORDER BY id').all();
-  const pricing = {};
-  const groups = { Garments: [], Kids: [], 'Add Ons': [], 'Extra Products': [] };
-  for (const p of products) {
-    const override = db
-      .prepare('SELECT price FROM customer_prices WHERE customer_id = ? AND product_id = ?')
-      .get(req.user.id, p.id);
-    pricing[p.id] = {
-      base: priceFor(req.user.id, p.id, 1),
-      moq: p.moq,
-      override: null,
-      tiers: override || p.fixed_price != null ? [] : tiersFor(p.id),
-    };
-    groups[productGroup(p)].push(`<tr>
-        <td data-label="Product"><strong>${V.esc(p.name)}</strong></td>
-        <td data-label="Your Price" class="num" id="qprice_${p.id}">${V.rm(priceFor(req.user.id, p.id, p.moq))} / ${V.esc(p.unit)}</td>
-        <td data-label="Quantity"><input class="qty-input" type="number" name="qty_${p.id}" data-pid="${p.id}" min="0" step="1" value="0" inputmode="numeric"></td>
-        <td data-label="Subtotal" class="num" id="qsub_${p.id}">RM 0.00</td>
-      </tr>`);
-  }
-  const rows = GROUP_ORDER.filter((g) => groups[g].length)
-    .map((g) => `<tr class="prod-group"><td colspan="4">${g}</td></tr>` + groups[g].join(''))
-    .join('');
+  const matrix = productMatrix(req.user.id);
   const sst = parseFloat(setting('sst_percent', '0'));
-  const validDays = parseInt(setting('quote_valid_days', '14'), 10);
+  const validDays = parseInt(setting('quote_valid_days', '7'), 10);
   const body = `
   <div class="page-head"><div><h1>Quotations</h1>
-  <p class="muted">Get an instant quotation with your prices — no waiting. Quotations are valid for ${validDays} days and can be converted into an order any time before they expire.</p></div></div>
+  <p class="muted">Get an instant quotation with your prices — no waiting. A quotation lapses automatically <strong>${validDays} days</strong> after it is generated; convert it into an order before the timer runs out to lock in the quoted prices.</p></div></div>
   <div class="card">
     <h2>Create Instant Quotation</h2>
     <form method="post" action="/quotes" id="quote-form">
-      <div class="table-wrap"><table class="table">
-        <thead><tr><th>Product</th><th class="num">Your Price</th><th>Quantity</th><th class="num">Subtotal</th></tr></thead>
-        <tbody>${rows}</tbody>
-        <tfoot>
-          <tr><td colspan="3" class="num total-label">Subtotal</td><td class="num" id="q-subtotal">RM 0.00</td></tr>
-          ${sst > 0 ? `<tr><td colspan="3" class="num total-label">SST (${sst}%)</td><td class="num" id="q-sst">RM 0.00</td></tr>` : ''}
-          <tr><td colspan="3" class="num total-label"><strong>Quotation Total</strong></td>
-          <td class="num"><strong id="q-total">RM 0.00</strong></td></tr>
-        </tfoot>
-      </table></div>
+      ${matrix.html}
+      <div class="totals-box">
+        <div><span>Total pieces</span><strong id="q-pieces">0 pcs</strong></div>
+        <div><span>Subtotal</span><span id="q-subtotal">RM 0.00</span></div>
+        ${sst > 0 ? `<div><span>SST (${sst}%)</span><span id="q-sst">RM 0.00</span></div>` : ''}
+        <div class="totals-grand"><span>Quotation Total</span><strong id="q-total">RM 0.00</strong></div>
+      </div>
       <div class="grid-fields" style="margin-top:0.9rem">
         <label>Job name (optional — carried into the order when you convert)
           <input name="job_name" maxlength="100" placeholder="e.g. Company Family Day Tees 2026">
@@ -1381,36 +1543,21 @@ app.get('/quotes', requireCustomer, (req, res) => {
   <h2 class="section-title">My Quotations</h2>
   ${quotesTable(quotes, false)}
   <script>
-    const QPRICING = ${JSON.stringify(pricing)};
+    ${MATRIX_JS}
+    const QPRICING = ${JSON.stringify(matrix.pricing)};
     const QSST = ${sst};
     const qform = document.getElementById('quote-form');
-    const qfmt = n => 'RM ' + n.toLocaleString('en-MY', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-    function qUnitPrice(pid, qty) {
-      const p = QPRICING[pid];
-      if (p.override != null) return p.override;
-      let price = p.base;
-      for (const t of p.tiers) if (qty >= t.min_qty) price = t.price;
-      return price;
-    }
     function qRecalc() {
-      let subtotal = 0;
-      qform.querySelectorAll('.qty-input').forEach(inp => {
-        const pid = inp.dataset.pid;
-        const qty = Math.max(0, parseInt(inp.value || '0', 10));
-        const price = qUnitPrice(pid, Math.max(qty, QPRICING[pid].moq));
-        const sub = qty > 0 ? price * qty : 0;
-        subtotal += sub;
-        document.getElementById('qprice_' + pid).firstChild.textContent = qfmt(price) + ' ';
-        document.getElementById('qsub_' + pid).textContent = qfmt(sub);
-        inp.classList.toggle('qty-bad', qty > 0 && qty < QPRICING[pid].moq);
-      });
+      const { subtotal, pieces } = mxCalc(qform, QPRICING);
       const sstAmt = subtotal * QSST / 100;
-      document.getElementById('q-subtotal').textContent = qfmt(subtotal);
+      document.getElementById('q-pieces').textContent = pieces.toLocaleString('en-MY') + ' pcs';
+      document.getElementById('q-subtotal').textContent = mxFmt(subtotal);
       const es = document.getElementById('q-sst');
-      if (es) es.textContent = qfmt(sstAmt);
-      document.getElementById('q-total').textContent = qfmt(subtotal + sstAmt);
+      if (es) es.textContent = mxFmt(sstAmt);
+      document.getElementById('q-total').textContent = mxFmt(subtotal + sstAmt);
     }
     qform.addEventListener('input', qRecalc);
+    qRecalc();
     qform.addEventListener('submit', (e) => {
       let any = false;
       qform.querySelectorAll('.qty-input').forEach(inp => {
@@ -1449,20 +1596,20 @@ app.post('/quotes', requireCustomer, (req, res) => {
   const sstPercent = parseFloat(setting('sst_percent', '0')) || 0;
   const sstAmount = round2((subtotal * sstPercent) / 100);
   const total = round2(subtotal + sstAmount);
-  const validDays = parseInt(setting('quote_valid_days', '14'), 10);
+  const validDays = Math.max(1, parseInt(setting('quote_valid_days', '7'), 10) || 7);
   const title = items.map((i) => `${i.qty} ${i.product.name}`).join(', ').slice(0, 150);
 
   const quoteId = db.transaction(() => {
     const info = db
       .prepare(
-        `INSERT INTO quotes (quote_no, customer_id, title, job_name, notes, status, subtotal, sst_percent, sst_amount, total, valid_until)
-         VALUES (?,?,?,?,?,'quoted',?,?,?,?,?)`
+        `INSERT INTO quotes (quote_no, customer_id, title, job_name, notes, status, subtotal, sst_percent, sst_amount, total, valid_until, expires_at)
+         VALUES (?,?,?,?,?,'quoted',?,?,?,?,?, datetime('now', ?))`
       )
       .run(
         nextQuoteNo(), req.user.id, title,
         String(req.body.job_name || '').trim().slice(0, 100),
         String(req.body.notes || '').trim().slice(0, 300),
-        subtotal, sstPercent, sstAmount, total, klDatePlus(validDays)
+        subtotal, sstPercent, sstAmount, total, klDatePlus(validDays), `+${validDays} days`
       );
     const id = info.lastInsertRowid;
     const ins = db.prepare(
@@ -1472,16 +1619,18 @@ app.post('/quotes', requireCustomer, (req, res) => {
     return id;
   })();
 
-  flash(req, 'success', `Quotation generated: ${V.rm(total)}, valid for ${validDays} days.`);
+  flash(req, 'success', `Quotation generated: ${V.rm(total)}. It lapses automatically in ${validDays} days — convert it to an order before then.`);
   res.redirect(`/quotes/${quoteId}`);
 });
 
 app.get('/quotes/:id', requireCustomer, (req, res) => {
   const q = getQuote(req.params.id);
   if (!q || q.customer_id !== req.user.id) return res.status(404).send('Quote not found');
-  const expired = q.status === 'quoted' && q.valid_until && q.valid_until < klDatePlus(0);
-  const leadDays = parseInt(setting('lead_days', '3'), 10);
-  const minDate = klDatePlus(leadDays);
+  const expired = quoteExpired(q);
+  const pieces = quotePieces(q);
+  const lead = earliestDate(pieces, false);
+  const minDate = lead.date;
+  const live = q.status === 'quoted' && !expired;
   const body = `
   <div class="page-head">
     <div><h1>Quotation ${V.esc(q.quote_no)}</h1><p class="muted">${q.job_name ? `<strong>${V.esc(q.job_name)}</strong> &middot; ` : ''}${V.esc(q.title)} &middot; ${V.esc(V.fmtDate(q.created_at))}</p></div>
@@ -1493,12 +1642,14 @@ app.get('/quotes/:id', requireCustomer, (req, res) => {
     <h2>Quotation</h2>
     ${quoteItemsTable(q)}
     ${q.notes ? `<p class="muted"><strong>Notes:</strong> ${V.esc(q.notes)}</p>` : ''}
-    <p class="small">Valid until <strong>${V.esc(fmtDay(q.valid_until))}</strong>${expired ? ' — <strong class="unpaid">expired. Generate a new quotation for current prices.</strong>' : ''}</p>
+    ${live ? `<div class="expiry-bar">&#9203; This quotation lapses in <span class="countdown" data-exp="${quoteExpMs(q)}">&hellip;</span>
+      <span class="muted small">(${V.esc(fmtMs(quoteExpMs(q)))}) &mdash; convert it to an order before then to keep these prices.</span></div>`
+      : `<p class="small">${q.status === 'quoted' ? `<strong class="unpaid">Expired on ${V.esc(fmtMs(quoteExpMs(q)))}. Generate a new quotation for current prices.</strong>` : `Valid until <strong>${V.esc(fmtMs(quoteExpMs(q)))}</strong>`}</p>`}
     ${q.status === 'declined' && q.decline_reason ? `<p class="muted"><strong>Declined:</strong> ${V.esc(q.decline_reason)}</p>` : ''}
   </div>
-  ${q.status === 'quoted' && !expired ? `
-  <div class="card verify-card">
-    <h2>Convert to Order</h2>
+  ${live ? `
+  <div class="card verify-card" id="convert">
+    <h2>Convert to New Order</h2>
     <p class="muted small">This places a real order at the quoted prices and generates the invoice. Artwork is required, same as a normal order.</p>
     <form method="post" action="/quotes/${q.id}/accept" enctype="multipart/form-data" class="stack">
       <label>Job name <span class="req-chip">Required</span>
@@ -1518,22 +1669,19 @@ app.get('/quotes/:id', requireCustomer, (req, res) => {
       <label>Delivery address (required for courier)
         <textarea name="delivery_address" rows="2" placeholder="Full delivery address including postcode">${V.esc(req.user.address || '')}</textarea>
       </label>
-      <label>Needed by date <span class="req-chip">Required</span>
+      <label style="max-width:320px">Needed by date <span class="req-chip">Required</span>
         <input type="date" name="needed_by" min="${minDate}" required>
       </label>
-      <button class="btn btn-primary btn-lg" type="submit">Place Order at Quoted Price (${V.rm(q.total)})</button>
-    </form>
-  </div>
-  <div class="card cancel-card">
-    <h2>Decline Quotation</h2>
-    <form method="post" action="/quotes/${q.id}/decline" class="stack">
-      <label>Reason (optional for our records)
-        <input name="reason" maxlength="300" placeholder="e.g. over budget">
-      </label>
-      <button class="btn btn-danger" type="submit">Decline Quotation</button>
+      <p class="muted small">Earliest available date for ${pieces.toLocaleString('en-MY')} pcs is <strong>${V.esc(fmtDay(minDate))}</strong> (${lead.days} working days from today). We are closed on Sundays.</p>
+      <button class="btn btn-primary btn-lg" type="submit">Place Order at Quoted Price (${V.rm(q.total)}) &amp; Go to Payment</button>
     </form>
   </div>` : ''}
-  ${expired ? `<a class="btn btn-primary" href="/quotes">Generate a New Quotation</a>` : ''}`;
+  <div class="head-actions" style="margin-top:0.4rem">
+    ${expired ? `<a class="btn btn-primary" href="/quotes">Generate a New Quotation</a>` : ''}
+    ${!q.order_id ? `<form method="post" action="/quotes/${q.id}/delete" class="inline-form"
+      onsubmit="return confirm('Delete quotation ${V.esc(q.quote_no)}? This cannot be undone.')">
+      <button class="btn btn-danger" type="submit">Delete Quotation</button></form>` : ''}
+  </div>`;
   render(req, res, { title: `Quotation ${q.quote_no}`, user: req.user, body, active: 'quotes' });
 });
 
@@ -1574,7 +1722,7 @@ app.get(['/quotes/:id/doc', '/admin/quotes/:id/doc'], (req, res) => {
         <tr><td>Quotation No</td><td><strong>${V.esc(q.quote_no)}</strong></td></tr>
         ${q.job_name ? `<tr><td>Job</td><td>${V.esc(q.job_name)}</td></tr>` : ''}
         <tr><td>Date</td><td>${V.esc(V.fmtDate(q.created_at))}</td></tr>
-        <tr><td>Valid Until</td><td><strong>${V.esc(fmtDay(q.valid_until))}</strong></td></tr>
+        <tr><td>Valid Until</td><td><strong>${V.esc(fmtMs(quoteExpMs(q)))}</strong></td></tr>
       </table>
     </div>
   </header>
@@ -1602,8 +1750,8 @@ app.get(['/quotes/:id/doc', '/admin/quotes/:id/doc'], (req, res) => {
   </table>
   <section class="inv-payinfo">
     <h3>Terms</h3>
-    <p class="small">This quotation is valid until ${V.esc(fmtDay(q.valid_until))}. Prices include your account pricing and bulk discounts.
-    To proceed, convert this quotation to an order in the portal — full payment is required before production starts.</p>
+    <p class="small">This quotation is valid until ${V.esc(fmtMs(quoteExpMs(q)))} and lapses automatically after that. Prices include your account pricing and bulk discounts.
+    To proceed, convert this quotation to an order in the portal — a 50% deposit or full payment is required before production starts.</p>
     <p style="margin-top:0.5rem">Bank Name: CIMB<br>Beneficiary Name: Aramega Textile Sdn Bhd<br>Account Number: 8605494198</p>
   </section>
 </div>
@@ -1637,9 +1785,7 @@ app.post('/quotes/:id/accept', requireCustomer, runUpload(uploadArtwork), (req, 
   };
   // Rule: only an active, unexpired quotation can be converted, and only once.
   if (q.status !== 'quoted') return bad('This quotation has already been decided.');
-  if (q.valid_until && q.valid_until < klDatePlus(0)) {
-    return bad('This quotation has expired. Generate a new one for current prices.');
-  }
+  if (quoteExpired(q)) return bad('This quotation has expired. Generate a new one for current prices.');
   const jobName = String(req.body.job_name || '').trim().slice(0, 100);
   if (!jobName) return bad('Please give this order a job name.');
   // Rule: artwork is mandatory, same as a normal order — either file or link, never both.
@@ -1650,12 +1796,12 @@ app.post('/quotes/:id/accept', requireCustomer, runUpload(uploadArtwork), (req, 
   const method = req.body.delivery_method === 'courier' ? 'courier' : 'pickup';
   const address = String(req.body.delivery_address || '').trim().slice(0, 500);
   if (method === 'courier' && !address) return bad('Delivery address is required for courier delivery.');
-  const leadDays = parseInt(setting('lead_days', '3'), 10);
-  const minDate = klDatePlus(leadDays);
+  const minDate = earliestDate(quotePieces(q), false).date;
   const neededBy = String(req.body.needed_by || '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(neededBy) || neededBy < minDate) {
     return bad(`Please choose a needed-by date of ${fmtDay(minDate)} or later.`);
   }
+  if (isSunday(neededBy)) return bad('We are closed on Sundays. Please choose another needed-by date.');
 
   const orderId = db.transaction(() => {
     const invNum = nextInvoiceNo();
@@ -1686,7 +1832,7 @@ app.post('/quotes/:id/accept', requireCustomer, runUpload(uploadArtwork), (req, 
     return id;
   })();
 
-  flash(req, 'success', 'Order placed at the quoted prices! Your invoice has been generated — please make payment.');
+  flash(req, 'success', 'Order placed at the quoted prices! Your invoice has been generated. Now pay a 50% deposit or the full amount below and upload your bank receipt — orders with no payment are cancelled automatically after 3 hours.');
   res.redirect(`/orders/${orderId}`);
 });
 
@@ -1703,6 +1849,23 @@ app.post('/quotes/:id/decline', requireCustomer, (req, res) => {
   res.redirect(`/quotes/${q.id}`);
 });
 
+// Customers can delete any quotation that has not become an order.
+app.post('/quotes/:id/delete', requireCustomer, (req, res) => {
+  const q = getQuote(req.params.id);
+  if (!q || q.customer_id !== req.user.id) return res.status(404).send('Quote not found');
+  if (q.order_id || q.status === 'accepted') {
+    flash(req, 'error', 'This quotation has already been converted into an order and cannot be deleted.');
+    return res.redirect(`/quotes/${q.id}`);
+  }
+  db.transaction(() => {
+    db.prepare('DELETE FROM quote_items WHERE quote_id = ?').run(q.id);
+    db.prepare('DELETE FROM files WHERE quote_id = ?').run(q.id);
+    db.prepare('DELETE FROM quotes WHERE id = ?').run(q.id);
+  })();
+  flash(req, 'success', `Quotation ${q.quote_no} deleted.`);
+  res.redirect('/quotes');
+});
+
 // ---- admin: quotations are read-only (they are system-generated) ----
 
 app.get('/admin/quotes', requireAdmin, (req, res) => {
@@ -1715,20 +1878,26 @@ app.get('/admin/quotes', requireAdmin, (req, res) => {
        ${valid ? 'WHERE q.status = ?' : ''} ORDER BY q.id DESC`
     )
     .all(...(valid ? [filter] : []));
+  // "Expired" is derived from the timer, so it gets its own tab on top of the stored statuses.
+  const everything = db.prepare('SELECT * FROM quotes').all();
+  const bucket = (x) => (quoteExpired(x) ? 'expired' : x.status);
   const counts = {};
-  for (const r of db.prepare('SELECT status, COUNT(*) AS n FROM quotes GROUP BY status').all()) counts[r.status] = r.n;
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  for (const x of everything) counts[bucket(x)] = (counts[bucket(x)] || 0) + 1;
+  const wantExpired = filter === 'expired';
+  const shown = wantExpired ? quotes.filter((x) => quoteExpired(x))
+    : filter === 'quoted' ? quotes.filter((x) => !quoteExpired(x)) : quotes;
+  const TABS = [['quoted', 'Active'], ['expired', 'Expired'], ['accepted', 'Converted to Order'], ['declined', 'Declined']];
   const tabs = `<div class="tabs">
-    <a href="/admin/quotes" class="${!valid ? 'active' : ''}">All (${total})</a>
-    ${Object.keys(QSTATUS).map(
-      (s) => `<a href="/admin/quotes?status=${s}" class="${filter === s ? 'active' : ''}">${QSTATUS[s].label} (${counts[s] || 0})</a>`
+    <a href="/admin/quotes" class="${!valid && !wantExpired ? 'active' : ''}">All (${everything.length})</a>
+    ${TABS.filter(([k]) => k !== 'declined' || counts.declined).map(
+      ([k, label]) => `<a href="/admin/quotes?status=${k}" class="${filter === k ? 'active' : ''}">${label} (${counts[k] || 0})</a>`
     ).join('')}
   </div>`;
   const body = `
   <div class="page-head"><div><h1>Quotations</h1>
-  <p class="muted">Auto-generated by customers at their account prices. An accepted quotation becomes an order automatically.</p></div></div>
+  <p class="muted">Auto-generated by customers at their account prices. Each one lapses automatically ${V.esc(setting('quote_valid_days', '7'))} days after it is generated (change this under Customers &amp; Pricing &rarr; Portal Settings); customers can convert it into an order before then, or delete it.</p></div></div>
   ${tabs}
-  ${quotesTable(quotes, true)}`;
+  ${quotesTable(shown, true)}`;
   render(req, res, { title: 'Admin - Quotations', user: req.user, body, active: 'quotes' });
 });
 
@@ -1747,7 +1916,9 @@ app.get('/admin/quotes/:id', requireAdmin, (req, res) => {
     <h2>Quotation (auto-generated at the customer's prices)</h2>
     ${quoteItemsTable(q)}
     ${q.notes ? `<p class="muted"><strong>Customer notes:</strong> ${V.esc(q.notes)}</p>` : ''}
-    <p class="small">Valid until <strong>${V.esc(fmtDay(q.valid_until))}</strong>.</p>
+    <p class="small">${q.status === 'quoted' && !quoteExpired(q)
+      ? `Lapses in <span class="countdown" data-exp="${quoteExpMs(q)}">&hellip;</span> <span class="muted">(${V.esc(fmtMs(quoteExpMs(q)))})</span>`
+      : `${quoteExpired(q) ? 'Expired' : 'Valid until'} <strong>${V.esc(fmtMs(quoteExpMs(q)))}</strong>.`}</p>
     ${q.decline_reason ? `<p class="muted"><strong>Customer's decline reason:</strong> ${V.esc(q.decline_reason)}</p>` : ''}
   </div>`;
   render(req, res, { title: `Admin - ${q.quote_no}`, user: req.user, body, active: 'quotes' });
@@ -1836,7 +2007,7 @@ app.get(['/orders/:id/invoice', '/admin/orders/:id/invoice'], (req, res) => {
     <p>Bank Name: CIMB<br>
     Beneficiary Name: Aramega Textile Sdn Bhd<br>
     Account Number: 8605494198</p>
-    <p class="muted small">Full payment is required before production starts, and must be verified within 3 hours of order submission or the order is cancelled automatically. Please upload your bank receipt on the order page after making payment.</p>
+    <p class="muted small">A 50% deposit or full payment is required to confirm the order and start production, and must be submitted within 3 hours of order submission or the order is cancelled automatically. Any balance is payable before delivery. Please upload your bank receipt on the order page after making payment.</p>
   </section>
 </div>
 <script>
@@ -1891,7 +2062,7 @@ app.get('/admin', requireAdmin, (req, res) => {
   sweepUnpaidOrders();
   const filter = String(req.query.status || '');
   const q = String(req.query.q || '').trim();
-  const allStatuses = ['submitted', 'needs_revision', 'confirmed', 'completed', 'delivered', 'cancelled'];
+  const allStatuses = ['submitted', 'paid', 'needs_revision', 'confirmed', 'completed', 'delivered', 'cancelled'];
   const valid = allStatuses.includes(filter);
   const where = [];
   const params = [];
@@ -1903,7 +2074,7 @@ app.get('/admin', requireAdmin, (req, res) => {
   }
   const orders = db
     .prepare(
-      `SELECT o.*, u.name AS customer_name, u.company AS customer_company
+      `SELECT o.*, u.name AS customer_name, u.company AS customer_company, ${QTY_SQL}
        FROM orders o JOIN users u ON u.id = o.customer_id
        ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY o.id DESC`
     )
@@ -1915,24 +2086,29 @@ app.get('/admin', requireAdmin, (req, res) => {
   for (const o of orders) {
     if (pendingByOrder[o.id]) o.action_note = `${pendingByOrder[o.id]} payment(s) to verify`;
     else if (o.status === 'cancelled' && o.refund_status === '' && paidFor(o) > 0) o.action_note = 'Payment to resolve';
+    else if (o.status === 'paid') o.action_note = 'Ready to check & confirm';
+    else if (o.status === 'submitted') o.action_note = 'Waiting for customer payment';
+    else if (['confirmed', 'completed'].includes(o.status) && round2(o.total - paidFor(o)) > 0) {
+      o.action_note = `Balance ${V.rm(round2(o.total - paidFor(o)))} due before delivery`;
+    }
   }
 
   const counts = {};
   for (const r of db.prepare('SELECT status, COUNT(*) AS n FROM orders GROUP BY status').all()) counts[r.status] = r.n;
   const totalCount = Object.values(counts).reduce((a, b) => a + b, 0);
   const sales = db.prepare("SELECT COALESCE(SUM(total),0) AS s FROM orders WHERE status != 'cancelled'").get().s;
-  const unverified = (counts.submitted || 0) + (counts.needs_revision || 0);
+  const unverified = (counts.paid || 0) + (counts.needs_revision || 0);
   const pendingPayCount = db.prepare("SELECT COUNT(*) AS n FROM payments WHERE status = 'pending'").get().n;
   const toResolve = db
     .prepare("SELECT COUNT(*) AS n FROM orders WHERE status = 'cancelled' AND refund_status = ''")
     .all()
     .reduce((s, r) => s + r.n, 0);
 
-  const quoteRequests = db
-    .prepare("SELECT COUNT(*) AS n FROM quotes WHERE status = 'quoted' AND valid_until >= ?")
-    .get(klDatePlus(0)).n;
+  const quoteRequests = db.prepare("SELECT * FROM quotes WHERE status = 'quoted'").all()
+    .filter((x) => !quoteExpired(x)).length;
   const stats = `<div class="stat-row">
-    <div class="stat-card"><span class="stat-num">${unverified}</span><span class="stat-label">Awaiting verification</span></div>
+    <div class="stat-card"><a href="/admin?status=submitted" class="stat-link"><span class="stat-num">${counts.submitted || 0}</span><span class="stat-label">Awaiting customer payment</span></a></div>
+    <div class="stat-card"><a href="/admin?status=paid" class="stat-link"><span class="stat-num">${unverified}</span><span class="stat-label">Paid — to check &amp; confirm</span></a></div>
     <div class="stat-card"><span class="stat-num">${pendingPayCount}</span><span class="stat-label">Payments to verify</span></div>
     <div class="stat-card"><a href="/admin/quotes?status=quoted" class="stat-link"><span class="stat-num">${quoteRequests}</span><span class="stat-label">Active quotations</span></a></div>
     <div class="stat-card"><span class="stat-num">${counts.confirmed || 0}</span><span class="stat-label">In production</span></div>
@@ -1964,18 +2140,18 @@ app.get('/admin', requireAdmin, (req, res) => {
 app.get('/admin/export.csv', requireAdmin, (req, res) => {
   const orders = db
     .prepare(
-      `SELECT o.*, u.name AS customer_name, u.company AS customer_company
+      `SELECT o.*, u.name AS customer_name, u.company AS customer_company, ${QTY_SQL}
        FROM orders o JOIN users u ON u.id = o.customer_id ORDER BY o.id`
     )
     .all();
   const esc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
-  const head = ['Order No', 'Invoice No', 'Job Name', 'Customer', 'Company', 'Status', 'Created', 'Subtotal', 'SST %', 'SST', 'Total',
+  const head = ['Order No', 'Invoice No', 'Job Name', 'Customer', 'Company', 'Status', 'Created', 'Qty (pcs)', 'Subtotal', 'SST %', 'SST', 'Total',
     'Credit Applied', 'Paid (verified)', 'Balance Due', 'Delivery', 'Needed By', 'ETA', 'Tracking No', 'Refund Resolution'];
   const lines = [head.map(esc).join(',')];
   for (const o of orders) {
     const paid = paidFor(o);
     lines.push([
-      o.order_no, o.invoice_no, o.job_name, o.customer_name, o.customer_company, V.STATUS[o.status].label, o.created_at,
+      o.order_no, o.invoice_no, o.job_name, o.customer_name, o.customer_company, V.STATUS[o.status].label, o.created_at, o.total_qty,
       o.subtotal.toFixed(2), o.sst_percent, o.sst_amount.toFixed(2), o.total.toFixed(2),
       o.credit_applied.toFixed(2), paid.toFixed(2), Math.max(round2(o.total - paid), 0).toFixed(2),
       o.delivery_method, o.needed_by, o.eta_date, o.tracking_no, o.refund_status,
@@ -1992,17 +2168,19 @@ app.get('/admin/orders/:id', requireAdmin, (req, res) => {
   const allChecked = order.chk_artwork && order.chk_product && order.chk_payment;
   const paid = paidFor(order);
   const balance = round2(order.total - paid);
+  const deposit = depositFor(order);
   const minEta = klDatePlus(0);
 
   let actionBtn = '';
-  if (order.status === 'submitted') {
+  if (PRE_CONFIRM.includes(order.status)) {
     actionBtn = `
       <label>Estimated ready date <span class="req-chip">Required to confirm</span>
         <input type="date" name="eta_date" min="${minEta}" value="${V.esc(order.eta_date)}" ${allChecked ? 'required' : ''}>
       </label>
       <button class="btn btn-primary btn-lg" type="submit" name="action" value="confirm" ${allChecked ? '' : 'disabled'}>
-      Confirm Order</button>
-      ${allChecked ? '' : '<p class="muted small">Complete all three verification checks (and save) to enable confirmation.</p>'}`;
+      Confirm Payment &amp; Order</button>
+      ${allChecked ? '' : '<p class="muted small">Complete all three verification checks (and save) to enable confirmation. The payment check needs at least the 50% deposit verified.</p>'}
+      ${allChecked && balance > 0.005 ? `<p class="muted small">Confirming on a deposit: the balance of <strong>${V.rm(balance)}</strong> stays due and must be paid before delivery.</p>` : ''}`;
   } else if (order.status === 'needs_revision') {
     actionBtn = `<p class="muted">Waiting for the customer to fix the issue and resubmit. Reason sent: <strong>${V.esc(order.revision_reason)}</strong></p>`;
   } else if (order.status === 'confirmed') {
@@ -2031,10 +2209,11 @@ app.get('/admin/orders/:id', requireAdmin, (req, res) => {
         Product &amp; quantity checked and correct</label>
       <label class="check"><input type="checkbox" name="chk_payment" ${order.chk_payment ? 'checked' : ''}>
         Payment received and verified
-        ${balance > 0.005 ? `<span class="req-chip">needs full payment (${V.rm(order.total)}) verified &mdash; currently ${V.rm(paid)}</span>` : ''}</label>
+        ${paid + 0.005 < deposit ? `<span class="req-chip">needs at least the 50% deposit (${V.rm(deposit)}) verified &mdash; currently ${V.rm(paid)}</span>`
+          : balance > 0.005 ? `<span class="muted small">(deposit verified: ${V.rm(paid)} of ${V.rm(order.total)} &mdash; balance ${V.rm(balance)} due before delivery)</span>` : ''}</label>
       <button class="btn btn-outline" type="submit">Save Verification</button>
     </form>
-    ${order.status === 'submitted' ? `
+    ${PRE_CONFIRM.includes(order.status) ? `
     <hr class="divider">
     <h3 class="sub-h">Found a problem? Send it back instead of cancelling</h3>
     <form method="post" action="/admin/orders/${order.id}/request-revision" class="stack">
@@ -2047,7 +2226,7 @@ app.get('/admin/orders/:id', requireAdmin, (req, res) => {
     <form method="post" action="/admin/orders/${order.id}/status" class="stack">
       ${actionBtn}
     </form>
-    ${['submitted', 'needs_revision', 'confirmed'].includes(order.status) ? `
+    ${['submitted', 'paid', 'needs_revision', 'confirmed'].includes(order.status) ? `
     <hr class="divider">
     <details>
       <summary class="muted">Cancel this order (admin)</summary>
@@ -2082,6 +2261,8 @@ app.get('/admin/orders/:id', requireAdmin, (req, res) => {
     </div>
   </div>
   ${refundBanner(order, { isAdmin: true })}
+  ${order.status === 'submitted' ? '<div class="flash">Waiting for the customer to pay (50% deposit or 100%). The order moves to <strong>Order Paid</strong> as soon as they submit a payment, and is cancelled automatically if nothing is received within 3 hours.</div>' : ''}
+  ${order.status === 'paid' ? '<div class="flash">The customer has paid. Verify the payment below, tick the three checks, then <strong>Confirm Payment &amp; Order</strong>.</div>' : ''}
   <div class="card"><h2>Order Status</h2>${V.timeline(order)}</div>
   ${historySection(order)}
   <div class="grid-2">
@@ -2103,8 +2284,8 @@ app.post('/admin/orders/:id/checks', requireAdmin, (req, res) => {
   // Rule: "payment received" can only be ticked once verified payments (plus credit)
   // cover the full order total.
   const paid = paidFor(order);
-  if (req.body.chk_payment && paid + 0.005 < order.total) {
-    flash(req, 'error', `Cannot mark payment as received: verified payments are ${V.rm(paid)} but full payment of ${V.rm(order.total)} is required. Verify the customer's payment first (Payments section).`);
+  if (req.body.chk_payment && paid + 0.005 < depositFor(order)) {
+    flash(req, 'error', `Cannot mark payment as received: verified payments are ${V.rm(paid)} but at least the 50% deposit of ${V.rm(depositFor(order))} is required. Verify the customer's payment first (Payments section).`);
     return res.redirect(`/admin/orders/${order.id}`);
   }
   db.prepare('UPDATE orders SET chk_artwork = ?, chk_product = ?, chk_payment = ? WHERE id = ?').run(
@@ -2122,8 +2303,8 @@ app.post('/admin/orders/:id/checks', requireAdmin, (req, res) => {
 app.post('/admin/orders/:id/request-revision', requireAdmin, (req, res) => {
   const order = getOrder(req.params.id);
   if (!order) return res.status(404).send('Order not found');
-  if (order.status !== 'submitted') {
-    flash(req, 'error', 'Revisions can only be requested on submitted orders.');
+  if (!PRE_CONFIRM.includes(order.status)) {
+    flash(req, 'error', 'Revisions can only be requested before the order is confirmed.');
     return res.redirect(`/admin/orders/${order.id}`);
   }
   const reason = String(req.body.reason || '').trim().slice(0, 300);
@@ -2157,6 +2338,7 @@ app.post('/admin/orders/:id/payments', requireAdmin, (req, res) => {
     "INSERT INTO payments (order_id, amount, bank_ref, status, source, resolved_at) VALUES (?,?,?,'verified','admin',datetime('now'))"
   ).run(order.id, amount, ref);
   logEvent(order.id, req.user, 'payment_recorded', `${V.rm(amount)} ref ${ref}`);
+  syncPaidStatus(order.id);
   flash(req, 'success', `Payment of ${V.rm(amount)} recorded as verified.`);
   res.redirect(`/admin/orders/${order.id}`);
 });
@@ -2171,6 +2353,7 @@ app.post('/admin/orders/:id/payments/:pid/verify', requireAdmin, (req, res) => {
   }
   db.prepare("UPDATE payments SET status = 'verified', resolved_at = datetime('now') WHERE id = ?").run(p.id);
   logEvent(order.id, req.user, 'payment_verified', V.rm(p.amount));
+  syncPaidStatus(order.id);
   flash(req, 'success', `Payment of ${V.rm(p.amount)} verified.`);
   res.redirect(`/admin/orders/${order.id}`);
 });
@@ -2190,6 +2373,12 @@ app.post('/admin/orders/:id/payments/:pid/reject', requireAdmin, (req, res) => {
   }
   db.prepare("UPDATE payments SET status = 'rejected', note = ?, resolved_at = datetime('now') WHERE id = ?").run(note, p.id);
   logEvent(order.id, req.user, 'payment_rejected', `${V.rm(p.amount)} — ${note}`);
+  // With no payment left on it, the order drops back to "Order Submitted" and the
+  // payment check is cleared so it cannot be confirmed on a rejected payment.
+  syncPaidStatus(order.id);
+  if (paidFor(order) + 0.005 < depositFor(order)) {
+    db.prepare('UPDATE orders SET chk_payment = 0 WHERE id = ?').run(order.id);
+  }
   flash(req, 'success', 'Payment rejected. The customer can see the reason and submit again.');
   res.redirect(`/admin/orders/${order.id}`);
 });
@@ -2252,15 +2441,15 @@ app.post('/admin/orders/:id/status', requireAdmin, (req, res) => {
   const order = getOrder(req.params.id);
   if (!order) return res.status(404).send('Order not found');
   const action = req.body.action;
-  if (action === 'confirm' && order.status === 'submitted') {
+  if (action === 'confirm' && PRE_CONFIRM.includes(order.status)) {
     if (!(order.chk_artwork && order.chk_product && order.chk_payment)) {
       flash(req, 'error', 'All three verification checks must be completed before confirming.');
       return res.redirect(`/admin/orders/${order.id}`);
     }
-    // Rule: re-verify full payment at confirmation time (a payment may have been rejected since).
+    // Rule: re-verify the deposit at confirmation time (a payment may have been rejected since).
     const paid = paidFor(order);
-    if (paid + 0.005 < order.total) {
-      flash(req, 'error', `Cannot confirm: verified payments are ${V.rm(paid)} but full payment of ${V.rm(order.total)} is required.`);
+    if (paid + 0.005 < depositFor(order)) {
+      flash(req, 'error', `Cannot confirm: verified payments are ${V.rm(paid)} but at least the 50% deposit of ${V.rm(depositFor(order))} is required.`);
       return res.redirect(`/admin/orders/${order.id}`);
     }
     // Rule: confirming requires an estimated ready date for the customer.
@@ -2269,10 +2458,11 @@ app.post('/admin/orders/:id/status', requireAdmin, (req, res) => {
       flash(req, 'error', 'Please set an estimated ready date before confirming the order.');
       return res.redirect(`/admin/orders/${order.id}`);
     }
-    db.prepare("UPDATE orders SET status = 'confirmed', confirmed_at = datetime('now'), eta_date = ? WHERE id = ?")
+    db.prepare(`UPDATE orders SET status = 'confirmed', confirmed_at = datetime('now'), eta_date = ?,
+                paid_at = COALESCE(paid_at, datetime('now')) WHERE id = ?`)
       .run(eta, order.id);
     logEvent(order.id, req.user, 'confirmed', `Estimated ready ${fmtDay(eta)}`);
-    flash(req, 'success', `Order ${order.order_no} confirmed. Estimated ready: ${fmtDay(eta)}.`);
+    flash(req, 'success', `Payment & order ${order.order_no} confirmed. Estimated ready: ${fmtDay(eta)}.`);
   } else if (action === 'complete' && order.status === 'confirmed') {
     db.prepare("UPDATE orders SET status = 'completed', completed_at = datetime('now') WHERE id = ?").run(order.id);
     logEvent(order.id, req.user, 'completed', '');
@@ -2304,8 +2494,8 @@ app.post('/admin/orders/:id/cancel', requireAdmin, (req, res) => {
   const order = getOrder(req.params.id);
   if (!order) return res.status(404).send('Order not found');
   // Rule: admin can cancel before production is finished.
-  if (!['submitted', 'needs_revision', 'confirmed'].includes(order.status)) {
-    flash(req, 'error', 'Only submitted, revision or confirmed orders can be cancelled.');
+  if (!['submitted', 'paid', 'needs_revision', 'confirmed'].includes(order.status)) {
+    flash(req, 'error', 'Only submitted, paid, revision or confirmed orders can be cancelled.');
     return res.redirect(`/admin/orders/${order.id}`);
   }
   const reason = String(req.body.reason || '').trim().slice(0, 300);
@@ -2538,15 +2728,27 @@ app.get('/admin/customers', requireAdmin, (req, res) => {
           <input name="whatsapp" value="${V.esc(setting('whatsapp', ''))}" placeholder="60123456789"></label>
         <label>SST % <span class="muted small">(0 = no SST line on invoices)</span>
           <input name="sst_percent" type="number" step="0.1" min="0" max="50" value="${V.esc(setting('sst_percent', '0'))}"></label>
-        <label>Production lead time (days) <span class="muted small">(earliest needed-by date)</span>
-          <input name="lead_days" type="number" step="1" min="0" max="60" value="${V.esc(setting('lead_days', '3'))}"></label>
-        <label>Quotation validity (days) <span class="muted small">(auto-generated quotes expire after this)</span>
-          <input name="quote_valid_days" type="number" step="1" min="1" max="90" value="${V.esc(setting('quote_valid_days', '14'))}"></label>
+        <label>Quotation validity (days) <span class="muted small">(quotes lapse automatically after this, with a countdown shown to the customer)</span>
+          <input name="quote_valid_days" type="number" step="1" min="1" max="90" value="${V.esc(setting('quote_valid_days', '7'))}"></label>
         <label>Rush order surcharge % <span class="muted small">(0 = rush orders off)</span>
           <input name="express_percent" type="number" step="1" min="0" max="100" value="${V.esc(setting('express_percent', '20'))}"></label>
-        <label>Rush order lead time (days) <span class="muted small">(must be shorter than normal lead time)</span>
-          <input name="express_lead_days" type="number" step="1" min="0" max="30" value="${V.esc(setting('express_lead_days', '2'))}"></label>
+        <label>Rush order lead time (working days) <span class="muted small">(rush orders are never ready sooner than this)</span>
+          <input name="express_lead_days" type="number" step="1" min="1" max="30" value="${V.esc(setting('express_lead_days', '2'))}"></label>
       </div>
+      <h3 class="sub-h" style="margin-top:1rem">Production lead time by order quantity</h3>
+      <p class="muted small" style="margin:0 0 0.5rem">Sets the earliest "needed by" date a customer can pick, counted in working days from the day they submit.
+      <strong>Sundays are not counted</strong> and cannot be picked. Add-ons (pocket, zip) are not counted as pieces.</p>
+      <div class="table-wrap lead-tiers"><table class="table">
+        <thead><tr><th>Order size</th><th>Earliest date (working days from submission)</th></tr></thead>
+        <tbody>
+          ${leadTiers().map((t, i) => `<tr>
+            <td data-label="Order size">Under <input class="mini-input" name="tier_max_${i}" type="number" step="1" min="1" value="${t.max}"> pcs</td>
+            <td data-label="Days"><input class="mini-input" name="tier_days_${i}" type="number" step="1" min="0" max="120" value="${t.days}"> days</td>
+          </tr>`).join('')}
+          <tr><td data-label="Order size">Anything larger</td>
+            <td data-label="Days"><input class="mini-input" name="lead_days_over" type="number" step="1" min="0" max="180" value="${V.esc(setting('lead_days_over', '20'))}"> days</td></tr>
+        </tbody>
+      </table></div>
       <button class="btn btn-primary" type="submit">Save Settings</button>
     </form>
   </div>
@@ -2639,16 +2841,24 @@ app.get('/admin/customers', requireAdmin, (req, res) => {
 app.post('/admin/settings', requireAdmin, (req, res) => {
   const wa = String(req.body.whatsapp || '').replace(/[^\d+]/g, '').slice(0, 20);
   const sst = parseFloat(req.body.sst_percent);
-  const lead = parseInt(req.body.lead_days, 10);
   const qvd = parseInt(req.body.quote_valid_days, 10);
   const expPct = parseFloat(req.body.express_percent);
   const expDays = parseInt(req.body.express_lead_days, 10);
   setSetting('whatsapp', wa);
   setSetting('sst_percent', isNaN(sst) || sst < 0 ? '0' : String(Math.min(sst, 50)));
-  setSetting('lead_days', isNaN(lead) || lead < 0 ? '3' : String(Math.min(lead, 60)));
-  setSetting('quote_valid_days', isNaN(qvd) || qvd < 1 ? '14' : String(Math.min(qvd, 90)));
+  setSetting('quote_valid_days', isNaN(qvd) || qvd < 1 ? '7' : String(Math.min(qvd, 90)));
+  // Lead-time bands: "under N pcs -> D working days", kept sorted by size.
+  const tiers = [];
+  for (let i = 0; i < 12; i++) {
+    const max = parseInt(req.body[`tier_max_${i}`], 10);
+    const days = parseInt(req.body[`tier_days_${i}`], 10);
+    if (max > 0 && days >= 0) tiers.push({ max, days: Math.min(days, 120) });
+  }
+  if (tiers.length) setSetting('lead_tiers', JSON.stringify(tiers.sort((a, b) => a.max - b.max)));
+  const over = parseInt(req.body.lead_days_over, 10);
+  if (over >= 0) setSetting('lead_days_over', String(Math.min(over, 180)));
   setSetting('express_percent', isNaN(expPct) || expPct < 0 ? '0' : String(Math.min(expPct, 100)));
-  setSetting('express_lead_days', isNaN(expDays) || expDays < 0 ? '2' : String(Math.min(expDays, 30)));
+  setSetting('express_lead_days', isNaN(expDays) || expDays < 1 ? '2' : String(Math.min(expDays, 30)));
   flash(req, 'success', 'Settings saved. They apply to new orders and new quotations only.');
   res.redirect('/admin/customers');
 });
