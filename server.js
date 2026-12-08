@@ -339,6 +339,7 @@ function paymentsList(order, { isAdmin }) {
         ${p.bank_ref ? `Ref: <strong>${V.esc(p.bank_ref)}</strong> ` : ''}
         ${p.file_id ? `&middot; <a href="/files/${p.file_id}">receipt file</a>` : ''}
         ${p.note ? `&middot; ${V.esc(p.note)}` : ''}
+        ${p.status !== 'rejected' ? `&middot; <a href="${isAdmin ? '/admin' : ''}/orders/${order.id}/receipt?p=${p.id}&download=1" target="_blank">Download receipt</a>` : ''}
       </div>
       ${isAdmin && p.status === 'pending' ? `
       <div class="pay-actions">
@@ -426,6 +427,10 @@ app.post('/logout', (req, res) => {
 
 function verifiedPaid(orderId) {
   return db.prepare("SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE order_id = ? AND status = 'verified'").get(orderId).s;
+}
+// A receipt can be issued as soon as a payment has been submitted (pending ones are marked as such).
+function receiptable(orderId) {
+  return db.prepare("SELECT COUNT(*) AS n FROM payments WHERE order_id = ? AND status IN ('verified','pending')").get(orderId).n > 0;
 }
 // Stored timestamps are UTC; statements are bucketed by Malaysia time (UTC+8).
 function klMonth(ts) {
@@ -536,16 +541,26 @@ app.get(['/orders/:id/receipt', '/admin/orders/:id/receipt'], (req, res) => {
   if (!order) return res.status(404).send('Order not found');
   if (user.role !== 'admin' && order.customer_id !== user.id) return res.status(404).send('Order not found');
   const back = user.role === 'admin' ? `/admin/orders/${order.id}` : `/orders/${order.id}`;
-  const pays = db.prepare("SELECT * FROM payments WHERE order_id = ? AND status = 'verified' ORDER BY id").all(order.id);
-  if (!pays.length) {
-    flash(req, 'error', 'A receipt is available once a payment has been verified.');
+  // Every payment gets its own receipt number (RCP-xxxxx-1, -2 ...); the order receipt lists them all.
+  const all = db.prepare("SELECT * FROM payments WHERE order_id = ? AND status IN ('verified','pending') ORDER BY id").all(order.id)
+    .map((p, i) => ({ ...p, seq: i + 1 }));
+  if (!all.length) {
+    flash(req, 'error', 'A receipt is available once a payment has been submitted.');
     return res.redirect(back);
   }
-  const received = round2(pays.reduce((n, p) => n + p.amount, 0));
-  const balance = round2(Math.max(order.total - received - (order.credit_applied || 0), 0));
+  const one = req.query.p ? all.find((p) => String(p.id) === String(req.query.p)) : null;
+  if (req.query.p && !one) return res.status(404).send('Receipt not found');
+  const pays = one ? [one] : all;
+  const received = round2(pays.filter((p) => p.status === 'verified').reduce((n, p) => n + p.amount, 0));
+  const pendingAmt = round2(pays.filter((p) => p.status === 'pending').reduce((n, p) => n + p.amount, 0));
+  const paidAll = round2(all.filter((p) => p.status === 'verified').reduce((n, p) => n + p.amount, 0));
+  const balance = round2(Math.max(order.total - paidAll - (order.credit_applied || 0), 0));
+  const rcpStatus = (one ? one.status === 'pending' : paidAll <= 0)
+    ? '<strong class="unpaid">PENDING VERIFICATION</strong>'
+    : balance <= 0 ? '<strong class="paid">PAID IN FULL</strong>' : '<strong class="unpaid">PARTIALLY PAID</strong>';
   const customerLabel = order.customer_company || order.customer_name;
-  const receiptNo = order.invoice_no.replace(/^INV/i, 'RCP');
-  const pdfName = `${receiptNo} - ${order.job_name || customerLabel} - ${V.rm(received).replace(/\s/g, '')}`;
+  const receiptNo = order.invoice_no.replace(/^INV/i, 'RCP') + (one ? `-${one.seq}` : '');
+  const pdfName = `${receiptNo} - ${order.job_name || customerLabel} - ${V.rm(round2(received + pendingAmt)).replace(/\s/g, '')}`;
   const sheet = `
   <header class="inv-head">
     <div>
@@ -559,7 +574,7 @@ app.get(['/orders/:id/receipt', '/admin/orders/:id/receipt'], (req, res) => {
         <tr><td>Invoice No</td><td>${V.esc(order.invoice_no)}</td></tr>
         <tr><td>Order No</td><td>${V.esc(order.order_no)}</td></tr>
         ${order.job_name ? `<tr><td>Job</td><td>${V.esc(order.job_name)}</td></tr>` : ''}
-        <tr><td>Status</td><td>${balance <= 0 ? '<strong class="paid">PAID IN FULL</strong>' : `<strong class="unpaid">PARTIALLY PAID</strong>`}</td></tr>
+        <tr><td>Status</td><td>${rcpStatus}</td></tr>
       </table>
     </div>
   </header>
@@ -568,17 +583,21 @@ app.get(['/orders/:id/receipt', '/admin/orders/:id/receipt'], (req, res) => {
     <p><strong>${V.esc(customerLabel)}</strong><br>${V.esc(order.customer_name)}${order.customer_phone ? '<br>' + V.esc(order.customer_phone) : ''}</p>
   </section>
   <table class="table inv-items">
-    <thead><tr><th>#</th><th>Date Received</th><th>Bank Reference</th><th class="num">Amount</th></tr></thead>
-    <tbody>${pays.map((p, i) => `<tr><td>${i + 1}</td><td>${V.esc(V.fmtDay(p.resolved_at || p.created_at))}</td>
-      <td>${V.esc(p.bank_ref || '-')}</td><td class="num">${V.rm(p.amount)}</td></tr>`).join('')}</tbody>
+    <thead><tr><th>Receipt No</th><th>Date</th><th>Bank Reference</th><th>Status</th><th class="num">Amount</th></tr></thead>
+    <tbody>${pays.map((p) => `<tr><td>${V.esc(order.invoice_no.replace(/^INV/i, 'RCP'))}-${p.seq}</td><td>${V.esc(V.fmtDay(p.resolved_at || p.created_at))}</td>
+      <td>${V.esc(p.bank_ref || '-')}</td><td>${p.status === 'verified' ? 'Received' : 'Pending verification'}</td><td class="num">${V.rm(p.amount)}</td></tr>`).join('')}</tbody>
     <tfoot>
-      <tr><td colspan="3" class="num total-label"><strong>TOTAL RECEIVED</strong></td><td class="num inv-total"><strong>${V.rm(received)}</strong></td></tr>
-      <tr><td colspan="3" class="num total-label">Invoice Total</td><td class="num">${V.rm(order.total)}</td></tr>
-      ${order.credit_applied > 0 ? `<tr><td colspan="3" class="num total-label">Store Credit Applied</td><td class="num">${V.rm(order.credit_applied)}</td></tr>` : ''}
-      <tr><td colspan="3" class="num total-label"><strong>BALANCE DUE</strong></td><td class="num"><strong>${V.rm(balance)}</strong></td></tr>
+      <tr><td colspan="4" class="num total-label"><strong>${one ? 'AMOUNT RECEIVED' : 'TOTAL RECEIVED'}</strong></td><td class="num inv-total"><strong>${V.rm(received)}</strong></td></tr>
+      ${pendingAmt > 0 ? `<tr><td colspan="4" class="num total-label">Pending Verification</td><td class="num">${V.rm(pendingAmt)}</td></tr>` : ''}
+      <tr><td colspan="4" class="num total-label">Invoice Total</td><td class="num">${V.rm(order.total)}</td></tr>
+      ${order.credit_applied > 0 ? `<tr><td colspan="4" class="num total-label">Store Credit Applied</td><td class="num">${V.rm(order.credit_applied)}</td></tr>` : ''}
+      ${one && paidAll !== received ? `<tr><td colspan="4" class="num total-label">Total Paid To Date</td><td class="num">${V.rm(paidAll)}</td></tr>` : ''}
+      <tr><td colspan="4" class="num total-label"><strong>BALANCE DUE</strong></td><td class="num"><strong>${V.rm(balance)}</strong></td></tr>
     </tfoot>
   </table>
-  <p class="muted small">This receipt confirms the payments listed above have been received and verified by Aramega Textile Sdn Bhd.</p>`;
+  <p class="muted small">${pendingAmt > 0
+    ? 'Payments marked "Pending verification" have been submitted and are being checked by our team; they are not yet counted as received.'
+    : 'This receipt confirms the payments listed above have been received and verified by Aramega Textile Sdn Bhd.'}</p>`;
   res.send(docPage({ title: pdfName, pdfName, backHref: back, backLabel: 'Back to Order', sheet }));
 });
 
@@ -632,6 +651,29 @@ app.get('/account', requireCustomer, (req, res) => {
   const pageRows = recent.slice((page - 1) * 10, page * 10);
   const txLink = (n) => `/account?month=${ym}&tx=${n}#transactions`;
   const finance = `
+  <div class="card" id="transactions">
+    <h2>Recent Financial Transactions</h2>
+    ${pageRows.length ? `<div class="table-wrap"><table class="table table-compact">
+      <thead><tr><th>Date</th><th>Description</th><th>Reference</th><th class="num">Debit (Billed)</th><th class="num">Credit (Paid)</th><th class="num">Balance</th></tr></thead>
+      <tbody>${pageRows.map((r) => `<tr><td data-label="Date">${V.esc(V.fmtDay(r.ts))}</td><td data-label="Description">${V.esc(r.desc)}</td>
+        <td data-label="Reference">${V.esc(r.ref || '-')}</td>
+        <td data-label="Debit" class="num">${r.debit ? V.rm(r.debit) : ''}</td><td data-label="Credit" class="num">${r.credit ? V.rm(r.credit) : ''}</td>
+        <td data-label="Balance" class="num">${balText(r.balance)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="pager">
+      ${page > 1 ? `<a class="btn btn-outline btn-sm" href="${txLink(page - 1)}">&larr; Previous</a>` : '<span class="btn btn-outline btn-sm is-disabled">&larr; Previous</span>'}
+      <span class="muted small">Page ${page} of ${pages}</span>
+      ${page < pages ? `<a class="btn btn-outline btn-sm" href="${txLink(page + 1)}">Next &rarr;</a>` : '<span class="btn btn-outline btn-sm is-disabled">Next &rarr;</span>'}
+    </div>` : '<p class="muted">No transactions yet.</p>'}
+  </div>
+  <div class="card" id="credit-transactions">
+    <h2>Store Credit Transactions</h2>
+    ${creditRows.length ? `<div class="table-wrap"><table class="table table-compact">
+      <thead><tr><th>Date</th><th>Description</th><th class="num">Credit In</th><th class="num">Credit Used</th><th class="num">Balance</th></tr></thead>
+      <tbody>${creditRows.map((c) => `<tr><td data-label="Date">${V.esc(V.fmtDay(c.created_at))}</td><td data-label="Description">${V.esc(c.note || '-')}</td>
+        <td data-label="Credit In" class="num">${c.amount > 0 ? V.rm(c.amount) : ''}</td><td data-label="Credit Used" class="num">${c.amount < 0 ? V.rm(-c.amount) : ''}</td>
+        <td data-label="Balance" class="num">${V.rm(c.balance)}</td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="muted">No store credit transactions yet.</p>'}
+  </div>
   <div class="card" id="statement">
     <div class="card-head-row"><h2>Monthly Statement</h2>
       <form method="get" action="/account" class="inline-form">
@@ -647,29 +689,6 @@ app.get('/account', requireCustomer, (req, res) => {
       <div class="${st.closing > 0 ? 'pay-due' : 'pay-ok'}"><span class="muted small">Closing Balance</span><strong>${balText(st.closing)}</strong></div>
     </div>
     ${statementTable(st)}
-  </div>
-  <div class="card" id="credit-transactions">
-    <h2>Store Credit Transactions</h2>
-    ${creditRows.length ? `<div class="table-wrap"><table class="table table-compact">
-      <thead><tr><th>Date</th><th>Description</th><th class="num">Credit In</th><th class="num">Credit Used</th><th class="num">Balance</th></tr></thead>
-      <tbody>${creditRows.map((c) => `<tr><td data-label="Date">${V.esc(V.fmtDay(c.created_at))}</td><td data-label="Description">${V.esc(c.note || '-')}</td>
-        <td data-label="Credit In" class="num">${c.amount > 0 ? V.rm(c.amount) : ''}</td><td data-label="Credit Used" class="num">${c.amount < 0 ? V.rm(-c.amount) : ''}</td>
-        <td data-label="Balance" class="num">${V.rm(c.balance)}</td></tr>`).join('')}</tbody></table></div>`
-      : '<p class="muted">No store credit transactions yet.</p>'}
-  </div>
-  <div class="card" id="transactions">
-    <h2>Recent Financial Transactions</h2>
-    ${pageRows.length ? `<div class="table-wrap"><table class="table table-compact">
-      <thead><tr><th>Date</th><th>Description</th><th>Reference</th><th class="num">Debit (Billed)</th><th class="num">Credit (Paid)</th><th class="num">Balance</th></tr></thead>
-      <tbody>${pageRows.map((r) => `<tr><td data-label="Date">${V.esc(V.fmtDay(r.ts))}</td><td data-label="Description">${V.esc(r.desc)}</td>
-        <td data-label="Reference">${V.esc(r.ref || '-')}</td>
-        <td data-label="Debit" class="num">${r.debit ? V.rm(r.debit) : ''}</td><td data-label="Credit" class="num">${r.credit ? V.rm(r.credit) : ''}</td>
-        <td data-label="Balance" class="num">${balText(r.balance)}</td></tr>`).join('')}</tbody></table></div>
-    <div class="pager">
-      ${page > 1 ? `<a class="btn btn-outline btn-sm" href="${txLink(page - 1)}">&larr; Previous</a>` : '<span class="btn btn-outline btn-sm is-disabled">&larr; Previous</span>'}
-      <span class="muted small">Page ${page} of ${pages}</span>
-      ${page < pages ? `<a class="btn btn-outline btn-sm" href="${txLink(page + 1)}">Next &rarr;</a>` : '<span class="btn btn-outline btn-sm is-disabled">Next &rarr;</span>'}
-    </div>` : '<p class="muted">No transactions yet.</p>'}
   </div>`;
   const body = `
   <div class="page-head"><div><h1>My Account</h1><p class="muted">${V.esc(req.user.name)} &middot; ${V.esc(req.user.company)}</p></div></div>
@@ -926,7 +945,7 @@ app.get('/invoices', requireCustomer, (req, res) => {
     <td data-label="Total" class="num">${V.rm(o.total)}</td>
     <td data-label="Status">${o.status === 'cancelled' ? '<span class="badge badge-cancelled">Cancelled</span>' : V.statusBadge(o.status, o.partial)}</td>
     <td data-label=""><div class="q-actions"><a class="btn btn-sm btn-primary" href="/orders/${o.id}/invoice?download=1" target="_blank">Download Invoice</a>
-      ${verifiedPaid(o.id) > 0 ? `<a class="btn btn-sm btn-outline" href="/orders/${o.id}/receipt?download=1" target="_blank">Download Receipt</a>` : ''}</div></td>
+      ${receiptable(o.id) ? `<a class="btn btn-sm btn-outline" href="/orders/${o.id}/receipt?download=1" target="_blank">Download Receipt</a>` : ''}</div></td>
   </tr>`).join('');
   const body = `
   <div class="page-head">
@@ -1529,7 +1548,7 @@ app.get('/orders/:id', requireCustomer, (req, res) => {
   // payment is in, the order status matters more and payment moves to the bottom.
   const pst = payState(order);
   const payTop = PAYABLE.includes(order.status) && pst.outstanding > 0.005 && pst.paid + pst.pending <= 0.005;
-  const hasReceipt = verifiedPaid(order.id) > 0;
+  const hasReceipt = receiptable(order.id);
   const body = `
   <div class="page-head">
     <div><h1>Order ${V.esc(order.order_no)}</h1><p class="muted">${order.job_name ? `<strong>${V.esc(order.job_name)}</strong> &middot; ` : ''}Submitted ${V.esc(V.fmtDate(order.created_at))} &middot; Last update ${V.esc(V.fmtDate(order.updated_at || order.created_at))}</p></div>

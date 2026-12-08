@@ -797,7 +797,8 @@ label > .lbl { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap
 .pager { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; margin-top: 0.8rem; }
 .btn.is-disabled { opacity: 0.4; pointer-events: none; }
 /* calendar opens inside the page flow so a card can never clip it */
-.dp-pop { position: static; margin-top: 6px; box-shadow: none; }
+.dp .dp-pop, .dp-pop { position: static !important; margin-top: 6px; box-shadow: none !important; width: 100%; max-width: 304px; }
+.card:has(.dp) { overflow: visible !important; height: auto !important; }
 
 .doc-logo { height: 46px; width: auto; display: block; }
 
@@ -805,7 +806,8 @@ label > .lbl { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap
 .pay-box { display: flex; flex-wrap: wrap; gap: 1.1rem; align-items: flex-start; }
 .pay-box > .bank-box { flex: 1 0 auto; max-width: 100%; }
 .pay-box > .bank-box > div { white-space: nowrap; }
-.pay-box > .stack, .pay-box > form { flex: 4 1 300px; min-width: 0; }
+.pay-box > :not(.bank-box) { flex: 6 1 420px; min-width: min(100%, 420px); max-width: 100%; }
+.pay-box .btn, .pay-box button { max-width: 100%; white-space: normal; }
 @media (max-width: 680px) { .pay-box > .bank-box { flex: 1 1 100%; } .pay-box > .bank-box > div { white-space: normal; } }
 
 .tx-title { margin: 1rem 0 0.5rem; font-size: 0.95rem; font-weight: 700; color: var(--lime-800); }
