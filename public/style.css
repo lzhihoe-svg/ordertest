@@ -807,3 +807,5 @@ label > .lbl { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap
 .pay-box > .bank-box > div { white-space: nowrap; }
 .pay-box > .stack, .pay-box > form { flex: 4 1 300px; min-width: 0; }
 @media (max-width: 680px) { .pay-box > .bank-box { flex: 1 1 100%; } .pay-box > .bank-box > div { white-space: normal; } }
+
+.tx-title { margin: 1rem 0 0.5rem; font-size: 0.95rem; font-weight: 700; color: var(--lime-800); }

@@ -328,7 +328,7 @@ function paymentSummary(order) {
 function paymentsList(order, { isAdmin }) {
   const payments = getPayments(order.id);
   if (!payments.length) return '<p class="muted">No payments recorded yet.</p>';
-  return `<ul class="pay-list">${payments
+  return '<h3 class="tx-title">Latest Job Transactions</h3>' + `<ul class="pay-list">${payments
     .map(
       (p) => `<li class="pay-row">
       <div class="pay-row-main">
