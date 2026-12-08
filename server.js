@@ -763,7 +763,7 @@ app.get('/', requireCustomer, (req, res) => {
       balanceDue = round2(balanceDue + st.balance);
       if (o.status === 'submitted') {
         attention.push({ o, note: 'Payment needed — pay 50% or 100% within 3 hours of submission', cta: 'Pay Now' });
-      } else if (o.status !== 'paid' && st.outstanding > 0) {
+      } else if (st.outstanding > 0) {
         attention.push({ o, note: `Balance due ${V.rm(st.outstanding)} — pay before delivery`, cta: 'Pay Balance' });
       }
     }
