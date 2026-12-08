@@ -1138,15 +1138,22 @@ function itemsCard(order, notesLabel) {
   ${order.notes ? `<p class="muted"><strong>${notesLabel}:</strong> ${V.esc(order.notes)}</p>` : ''}</div>`;
 }
 
+function artworkEditable(order) {
+  if (order.status === 'needs_revision') return true;
+  return PRE_CONFIRM.includes(order.status) && !getFiles(order.id, 'artwork').length && !order.wetransfer_link;
+}
 function artworkCard(order, { isAdmin }) {
   const artwork = getFiles(order.id, 'artwork');
-  const canEdit = !isAdmin && [...PRE_CONFIRM, 'needs_revision'].includes(order.status);
+  // Artwork is locked once provided. It can only be replaced when our team sends the order back for revision.
+  const hasArt = artwork.length > 0 || !!order.wetransfer_link;
+  const canEdit = !isAdmin && (order.status === 'needs_revision' || (PRE_CONFIRM.includes(order.status) && !hasArt));
   return `
   <div class="card">
     <h2>Artwork</h2>
     ${artwork.length ? `<ul class="file-list">${artwork.map((f) => fileCard(f)).join('')}</ul>` : ''}
     ${order.wetransfer_link ? `<p>WeTransfer link: <a href="${V.esc(order.wetransfer_link)}" target="_blank" rel="noopener noreferrer">${V.esc(order.wetransfer_link)}</a></p>` : ''}
     ${!artwork.length && !order.wetransfer_link ? '<p class="muted">No artwork provided yet.</p>' : ''}
+    ${!isAdmin && hasArt && !canEdit && PRE_CONFIRM.includes(order.status) ? '<p class="muted small">Artwork is locked once submitted. If it needs changing, contact us and we will send the order back for revision.</p>' : ''}
     ${canEdit ? `
     <details class="upload-details" ${order.status === 'needs_revision' ? 'open' : ''}>
       <summary>Upload / replace artwork</summary>
@@ -1313,8 +1320,8 @@ app.get('/orders/:id', requireCustomer, (req, res) => {
 app.post('/orders/:id/artwork', requireCustomer, runUpload(uploadArtwork), (req, res) => {
   const order = getOrder(req.params.id);
   if (!order || order.customer_id !== req.user.id) return res.status(404).send('Order not found');
-  if (![...PRE_CONFIRM, 'needs_revision'].includes(order.status)) {
-    flash(req, 'error', 'Artwork can only be changed while the order is awaiting confirmation or revision.');
+  if (!artworkEditable(order)) {
+    flash(req, 'error', 'Artwork is locked once submitted. It can only be replaced when we request a revision.');
     return res.redirect(`/orders/${order.id}`);
   }
   if (!req.file) {
@@ -1332,8 +1339,8 @@ app.post('/orders/:id/artwork', requireCustomer, runUpload(uploadArtwork), (req,
 app.post('/orders/:id/wetransfer', requireCustomer, (req, res) => {
   const order = getOrder(req.params.id);
   if (!order || order.customer_id !== req.user.id) return res.status(404).send('Order not found');
-  if (![...PRE_CONFIRM, 'needs_revision'].includes(order.status)) {
-    flash(req, 'error', 'Artwork can only be changed while the order is awaiting confirmation or revision.');
+  if (!artworkEditable(order)) {
+    flash(req, 'error', 'Artwork is locked once submitted. It can only be replaced when we request a revision.');
     return res.redirect(`/orders/${order.id}`);
   }
   const link = String(req.body.wetransfer_link || '').trim().slice(0, 500);
