@@ -33,6 +33,13 @@ function fmtDate(iso) {
   });
 }
 
+// Short date for tables: 21/12/2026
+function fmtDay(iso) {
+  if (!iso) return '-';
+  const d = new Date(iso.replace(' ', 'T') + (iso.endsWith('Z') ? '' : 'Z'));
+  return d.toLocaleDateString('en-GB', { timeZone: 'Asia/Kuala_Lumpur', day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
 function statusBadge(status) {
   const s = STATUS[status] || { label: status };
   return `<span class="badge badge-${esc(status)}">${esc(s.label)}</span>`;
@@ -130,11 +137,57 @@ ${whatsapp && user && user.role === 'customer' ? `
         if (left <= 0) { el.textContent = 'Expired'; el.classList.add('cd-over'); return; }
         const d = Math.floor(left / 86400000), h = Math.floor(left / 3600000) % 24,
           m = Math.floor(left / 60000) % 60, s = Math.floor(left / 1000) % 60;
-        el.textContent = (d ? d + 'd ' : '') + String(h).padStart(2, '0') + 'h ' + String(m).padStart(2, '0') + 'm ' + String(s).padStart(2, '0') + 's';
+        el.textContent = (d ? d + 'd ' : '') + String(h).padStart(2, '0') + 'h ' + String(m).padStart(2, '0') + 'm';
         el.classList.toggle('cd-soon', left < 86400000);
       });
     }
-    tick(); setInterval(tick, 1000);
+    tick(); setInterval(tick, 15000);
+  })();
+  // Date picker that blacks out unavailable days: <div class="dp" data-min="YYYY-MM-DD"> with a hidden input,
+  // a .dp-btn and a .dp-pop. Days before data-min and Sundays (closed) cannot be picked.
+  (function () {
+    const MON = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const iso = (y, m, d) => y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+    const show = (v) => v.slice(8) + '/' + v.slice(5, 7) + '/' + v.slice(0, 4);
+    document.querySelectorAll('.dp').forEach((dp) => {
+      const input = dp.querySelector('input[type=hidden]'), btn = dp.querySelector('.dp-btn'), pop = dp.querySelector('.dp-pop');
+      let y, m;
+      const min = () => dp.dataset.min;
+      const ok = (v) => v >= min() && new Date(v + 'T00:00:00Z').getUTCDay() !== 0;
+      function label() { btn.textContent = input.value ? show(input.value) : 'Select date'; btn.classList.toggle('dp-empty', !input.value); }
+      function draw() {
+        const first = new Date(Date.UTC(y, m, 1)).getUTCDay(), days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+        const canPrev = iso(y, m, 1) > min();
+        let h = '<div class="dp-head"><button type="button" class="dp-nav" data-nav="-1"' + (canPrev ? '' : ' disabled') + ' aria-label="Previous month">&lsaquo;</button><strong>' +
+          MON[m] + ' ' + y + '</strong><button type="button" class="dp-nav" data-nav="1" aria-label="Next month">&rsaquo;</button></div><div class="dp-grid">' +
+          ['Su','Mo','Tu','We','Th','Fr','Sa'].map((d) => '<span class="dp-dow">' + d + '</span>').join('');
+        for (let i = 0; i < first; i++) h += '<span></span>';
+        for (let d = 1; d <= days; d++) {
+          const v = iso(y, m, d);
+          h += '<button type="button" class="dp-day' + (v === input.value ? ' dp-sel' : '') + '" data-v="' + v + '"' + (ok(v) ? '' : ' disabled') + '>' + d + '</button>';
+        }
+        pop.innerHTML = h + '</div><p class="dp-legend">Greyed-out dates are not available.</p>';
+      }
+      function open() {
+        const base = input.value && ok(input.value) ? input.value : min();
+        y = +base.slice(0, 4); m = +base.slice(5, 7) - 1; draw(); pop.hidden = false;
+      }
+      btn.addEventListener('click', () => { if (pop.hidden) open(); else pop.hidden = true; });
+      pop.addEventListener('click', (e) => {
+        const nav = e.target.closest('[data-nav]'), day = e.target.closest('[data-v]');
+        if (nav) { m += +nav.dataset.nav; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } draw(); }
+        else if (day && !day.disabled) { input.value = day.dataset.v; label(); pop.hidden = true; input.dispatchEvent(new Event('change', { bubbles: true })); }
+      });
+      document.addEventListener('click', (e) => { if (!dp.contains(e.target)) pop.hidden = true; });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') pop.hidden = true; });
+      // Called when the earliest date moves (quantity or rush changed). Returns true if the chosen date was cleared.
+      dp.setMin = (v) => {
+        dp.dataset.min = v; let cleared = false;
+        if (input.value && !ok(input.value)) { input.value = ''; cleared = true; }
+        label(); if (!pop.hidden) open(); return cleared;
+      };
+      label();
+    });
   })();
 </script>
 </body>
@@ -174,29 +227,30 @@ function loginPage({ error }) {
 
 // ---------- shared order table ----------
 
-function ordersTable(orders, { adminView = false } = {}) {
+function ordersTable(orders, { adminView = false, payments = false } = {}) {
   if (!orders.length) {
     return `<div class="empty">No orders yet.${adminView ? '' : ' <a href="/orders/new">Place your first order</a>.'}</div>`;
   }
   const base = adminView ? '/admin/orders/' : '/orders/';
-  return `<div class="table-wrap"><table class="table">
+  return `<div class="table-wrap"><table class="table table-compact">
 <thead><tr>
   <th>Order #</th><th>Job Name</th>${adminView ? '<th>Customer</th>' : ''}
-  <th class="num">Qty</th><th>Date Submitted</th><th>Status</th><th>Last Update</th><th class="num">Total</th><th></th>
+  <th class="num">Qty</th><th>Date Submitted</th><th>Status</th><th>Last Update</th><th class="num">Total</th>${payments ? '<th>Payment</th>' : ''}<th></th>
 </tr></thead>
 <tbody>
 ${orders.map((o) => `<tr>
   <td data-label="Order #"><a href="${base}${o.id}"><strong>${esc(o.order_no)}</strong></a><div class="muted small">${esc(o.invoice_no)}</div></td>
   <td data-label="Job Name">${esc(o.job_name || '-')}</td>
   ${adminView ? `<td data-label="Customer">${esc(o.customer_name)}</td>` : ''}
-  <td data-label="Qty" class="num">${o.total_qty != null ? Number(o.total_qty).toLocaleString('en-MY') + ' pcs' : '-'}</td>
-  <td data-label="Date Submitted">${esc(fmtDate(o.created_at))}</td>
+  <td data-label="Qty" class="num">${o.total_qty != null ? Number(o.total_qty).toLocaleString('en-MY') : '-'}</td>
+  <td data-label="Date Submitted">${esc(fmtDay(o.created_at))}</td>
   <td data-label="Status">${statusBadge(o.status)}${o.action_note ? `<div class="action-note">&#9888; ${esc(o.action_note)}</div>` : ''}</td>
-  <td data-label="Last Update">${esc(fmtDate(o.updated_at || o.created_at))}</td>
+  <td data-label="Last Update">${esc(fmtDay(o.updated_at || o.created_at))}</td>
   <td data-label="Total" class="num">${rm(o.total)}</td>
+  ${payments ? `<td data-label="Payment" class="pay-cell">${o.pay_html || '<span class="muted">-</span>'}</td>` : ''}
   <td data-label=""><a class="btn btn-sm btn-outline" href="${base}${o.id}">View</a></td>
 </tr>`).join('')}
 </tbody></table></div>`;
 }
 
-module.exports = { esc, rm, fmtDate, layout, loginPage, statusBadge, timeline, ordersTable, STATUS, STATUS_ORDER };
+module.exports = { esc, rm, fmtDate, fmtDay, layout, loginPage, statusBadge, timeline, ordersTable, STATUS, STATUS_ORDER };

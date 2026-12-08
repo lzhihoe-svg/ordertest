@@ -631,6 +631,18 @@ app.get('/orders', requireCustomer, (req, res) => {
       if (st.outstanding > 0) o.action_note = `Balance due: ${V.rm(st.outstanding)}`;
     }
   }
+  // Payment details + the customer's own uploaded receipt slips, as proof of payment.
+  const PAY_LABEL = { pending: 'Checking', verified: 'Verified', rejected: 'Rejected' };
+  const payStmt = db.prepare('SELECT * FROM payments WHERE order_id = ? ORDER BY id');
+  for (const o of orders) {
+    const pays = payStmt.all(o.id);
+    if (!pays.length) continue;
+    const st = payState(o);
+    o.pay_html = `<div class="pay-mini-sum">Paid ${V.rm(st.paid)}${st.balance > 0 ? ` <span class="muted">&middot; balance ${V.rm(st.balance)}</span>` : ''}</div>` +
+      pays.map((p) => `<div class="pay-mini">${V.rm(p.amount)} <span class="pay-st pay-st-${p.status}">${PAY_LABEL[p.status]}</span>${
+        p.bank_ref ? ` <span class="muted">Ref ${V.esc(p.bank_ref)}</span>` : ''}${
+        p.file_id ? ` <a href="/files/${p.file_id}" download title="Download the receipt you uploaded">&#11015; Receipt</a>` : ''}</div>`).join('');
+  }
   const chips = FILTERS.map(([k, label]) => {
     const n = k === 'all' ? all.length : all.filter((o) => o.status === k).length;
     if (k !== 'all' && n === 0) return '';
@@ -642,7 +654,7 @@ app.get('/orders', requireCustomer, (req, res) => {
     <a class="btn btn-primary" href="/orders/new">+ New Order</a>
   </div>
   <div class="chip-row">${chips}</div>
-  ${orders.length ? V.ordersTable(orders) : `<div class="empty">No ${sel === 'all' ? '' : 'matching '}orders${sel === 'all' ? ' yet' : ''}.</div>`}`;
+  ${orders.length ? V.ordersTable(orders, { payments: true }) : `<div class="empty">No ${sel === 'all' ? '' : 'matching '}orders${sel === 'all' ? ' yet' : ''}.</div>`}`;
   render(req, res, { title: 'My Orders', user: req.user, body, active: 'orders' });
 });
 
@@ -656,7 +668,7 @@ app.get('/invoices', requireCustomer, (req, res) => {
   const rows = orders.map((o) => `<tr class="${o.status === 'cancelled' ? 'inv-void' : ''}">
     <td data-label="Invoice #"><a href="/orders/${o.id}/invoice" target="_blank"><strong>${V.esc(o.invoice_no)}</strong></a></td>
     <td data-label="Order #"><a href="/orders/${o.id}">${V.esc(o.order_no)}</a><div class="muted small">${V.esc(o.job_name || '')}</div></td>
-    <td data-label="Order Date">${V.esc(V.fmtDate(o.created_at))}</td>
+    <td data-label="Order Date">${V.esc(V.fmtDay(o.created_at))}</td>
     <td data-label="Total" class="num">${V.rm(o.total)}</td>
     <td data-label="Status">${o.status === 'cancelled' ? '<span class="badge badge-cancelled">Cancelled</span>' : V.statusBadge(o.status)}</td>
     <td data-label=""><a class="btn btn-sm btn-primary" href="/orders/${o.id}/invoice?download=1" target="_blank">Download Invoice</a></td>
@@ -805,7 +817,7 @@ app.get('/orders/new', requireCustomer, (req, res) => {
   <form method="post" action="/orders" enctype="multipart/form-data" id="order-form" class="stack">
     <div class="card">
       <h2>1. Job Name &amp; Products</h2>
-      <label style="max-width:420px; margin-bottom:0.9rem">Job name <span class="req-chip">Required</span>
+      <label style="margin-bottom:0.9rem">Job name <span class="req-chip">Required</span>
         <input name="job_name" id="job-name" required maxlength="100" placeholder="e.g. Company Family Day Tees 2026">
       </label>
       ${matrix.html}
@@ -842,11 +854,14 @@ app.get('/orders/new', requireCustomer, (req, res) => {
       ${plan.rush ? `
       <label class="check express-opt"><input type="checkbox" name="is_express" id="is-express" value="1">
         <span><strong>Rush order</strong> (+${expressPct}% surcharge) &mdash; ready at least ${plan.rush.days} working day${plan.rush.days === 1 ? '' : 's'} from submission (earliest ${V.esc(plan.rush.label)})</span></label>` : ''}
-      <label style="max-width:320px">Needed by date <span class="req-chip">Required</span>
-        <input type="date" name="needed_by" id="needed-by" min="${plan.tiers[0].date}" required>
-      </label>
-      <p class="small lead-note" id="lead-note">Enter your quantities above to see the earliest available date.</p>
-      <p class="muted small">${leadTableNote()} We are closed on Sundays.</p>
+      <div class="dp-field"><span class="dp-label">Needed by date <span class="req-chip">Required</span></span>
+        <div class="dp" id="needed-dp" data-min="${plan.tiers[0].date}">
+          <input type="hidden" name="needed_by" id="needed-by">
+          <button type="button" class="dp-btn">Select date</button>
+          <div class="dp-pop" hidden></div>
+        </div>
+      </div>
+      <p class="muted small lead-note" id="lead-note">Tap to open the calendar. Greyed-out dates are not available for your quantity; we are closed on Sundays.</p>
     </div>
     ${credit > 0 ? `
     <div class="card credit-card">
@@ -859,7 +874,7 @@ app.get('/orders/new', requireCustomer, (req, res) => {
       <h2>${credit > 0 ? '5' : '4'}. Notes &amp; Promo Code <span class="muted small" style="font-weight:400">(optional)</span></h2>
       <div class="grid-2 np-grid">
         <label>Order notes
-          <textarea name="notes" rows="3" placeholder="Sizes breakdown, colours, delivery instructions..."></textarea>
+          <textarea name="notes" rows="6" placeholder="Sizes breakdown, colours, delivery instructions..."></textarea>
         </label>
         <div>
           <label>Promo code
@@ -914,21 +929,15 @@ app.get('/orders/new', requireCustomer, (req, res) => {
       const rushWins = isExpress && LEAD.rush && LEAD.rush.days < L.days;
       const use = rushWins ? LEAD.rush : L;
       MIN_DATE = use.date;
-      const nb = document.getElementById('needed-by');
-      nb.min = MIN_DATE;
       const ln = document.getElementById('lead-note');
-      const tooEarly = nb.value && nb.value < MIN_DATE;
-      const sunday = nb.value && isSun(nb.value);
-      nb.classList.toggle('qty-bad', !!(tooEarly || sunday));
-      if (pieces === 0) {
-        ln.className = 'small lead-note';
-        ln.textContent = 'Enter your quantities above to see the earliest available date.';
-      } else {
-        ln.className = 'small lead-note ' + (tooEarly || sunday ? 'promo-bad' : 'promo-ok');
-        ln.innerHTML = (rushWins ? 'Rush order: earliest' : 'Earliest') + ' available date for <strong>' + pieces.toLocaleString('en-MY') +
-          ' pcs</strong> is <strong>' + use.label + '</strong> (' + use.days + ' working days from today)' +
-          (isExpress && !rushWins ? ' — rush gives no earlier date for this quantity' : '') + '.' +
-          (tooEarly ? ' Please pick a later date.' : sunday ? ' We are closed on Sundays — please pick another day.' : '');
+      const dpEl = document.getElementById('needed-dp');
+      if (!dpEl.setMin) dpEl.dataset.min = MIN_DATE;
+      else if (dpEl.setMin(MIN_DATE)) {
+        ln.className = 'small lead-note promo-bad';
+        ln.textContent = 'Your earlier date is no longer available for this quantity. Please pick a new date.';
+      } else if (document.getElementById('needed-by').value) {
+        ln.className = 'muted small lead-note';
+        ln.textContent = 'Greyed-out dates are not available for your quantity; we are closed on Sundays.';
       }
     }
     const promoInput = document.getElementById('promo-code');
@@ -965,7 +974,7 @@ app.get('/orders/new', requireCustomer, (req, res) => {
       if (courier && !document.getElementById('delivery-address').value.trim()) problems.push('Delivery address is required for courier delivery.');
       const nbv = document.getElementById('needed-by').value;
       if (!nbv) problems.push('Please choose a needed-by date.');
-      else if (nbv < MIN_DATE) problems.push('The needed-by date is too early for this quantity. See the earliest available date under Delivery.');
+      else if (nbv < MIN_DATE) problems.push('The needed-by date is too early for this quantity. Please pick another date.');
       else if (isSun(nbv)) problems.push('We are closed on Sundays. Please choose another needed-by date.');
       if (problems.length) { e.preventDefault(); alert(problems.join('\\n')); }
     });
@@ -1468,19 +1477,19 @@ function quotesTable(quotes, admin) {
       <td data-label="Quote #"><a href="${base}${q.id}"><strong>${V.esc(q.quote_no)}</strong></a>
         <div class="muted small">${V.esc(q.job_name || q.title)}</div></td>
       ${admin ? `<td data-label="Customer">${V.esc(q.customer_company || q.customer_name)}</td>` : ''}
-      <td data-label="Date">${V.esc(V.fmtDate(q.created_at))}</td>
+      <td data-label="Date">${V.esc(V.fmtDay(q.created_at))}</td>
       <td data-label="Expires In">${qCountdown(q)}</td>
       <td data-label="Total" class="num">${V.rm(q.total)}</td>
       <td data-label="Status">${qBadge(q)}</td>
-      <td data-label="" class="row-actions">
+      <td data-label="" class="row-actions"><div class="q-actions">
         <a class="btn btn-sm btn-outline" href="${base}${q.id}">View</a>
         ${admin ? (q.order_id ? `<a class="btn btn-sm btn-ghost" href="/admin/orders/${q.order_id}">Order</a>` : '') : `
-        ${live ? `<a class="btn btn-sm btn-primary" href="/quotes/${q.id}#convert">Convert to New Order</a>` : ''}
+        ${live ? `<a class="btn btn-sm btn-primary" href="/quotes/${q.id}#convert" title="Convert to new order">Convert</a>` : ''}
         ${q.order_id ? `<a class="btn btn-sm btn-ghost" href="/orders/${q.order_id}">View Order</a>` : `
         <form method="post" action="/quotes/${q.id}/delete" class="inline-form"
           onsubmit="return confirm('Delete quotation ${V.esc(q.quote_no)}? This cannot be undone.')">
           <button class="btn btn-sm btn-danger" type="submit">Delete</button></form>`}`}
-      </td>
+      </div></td>
     </tr>`;
       })
       .join('')}</tbody></table></div>`;
@@ -1669,10 +1678,14 @@ app.get('/quotes/:id', requireCustomer, (req, res) => {
       <label>Delivery address (required for courier)
         <textarea name="delivery_address" rows="2" placeholder="Full delivery address including postcode">${V.esc(req.user.address || '')}</textarea>
       </label>
-      <label style="max-width:320px">Needed by date <span class="req-chip">Required</span>
-        <input type="date" name="needed_by" min="${minDate}" required>
-      </label>
-      <p class="muted small">Earliest available date for ${pieces.toLocaleString('en-MY')} pcs is <strong>${V.esc(fmtDay(minDate))}</strong> (${lead.days} working days from today). We are closed on Sundays.</p>
+      <div class="dp-field"><span class="dp-label">Needed by date <span class="req-chip">Required</span></span>
+        <div class="dp" data-min="${minDate}">
+          <input type="hidden" name="needed_by">
+          <button type="button" class="dp-btn">Select date</button>
+          <div class="dp-pop" hidden></div>
+        </div>
+      </div>
+      <p class="muted small">Tap to open the calendar. Greyed-out dates are not available for this quantity; we are closed on Sundays.</p>
       <button class="btn btn-primary btn-lg" type="submit">Place Order at Quoted Price (${V.rm(q.total)}) &amp; Go to Payment</button>
     </form>
   </div>` : ''}
