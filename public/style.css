@@ -778,3 +778,25 @@ label > .lbl { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap
 .attn-list li { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; }
 .attn-text { min-width: 0; }
 .attn-list li > .btn { flex: 0 0 auto; white-space: nowrap; color: #fff; }
+
+/* ---------- partially paid, payment figures, statements ---------- */
+.badge-partial { background: #fff4d6; color: #92400e; border: 1px solid #f5d98a; }
+.table-compact .col-job { min-width: 190px; }
+.table-compact .col-status { width: 1%; }
+.table-compact .col-status .action-note { max-width: 150px; }
+.pay-cell { min-width: 190px; font-size: 0.82rem; line-height: 1.5; }
+.pay-cell > div { display: flex; justify-content: space-between; gap: 0.8rem; font-variant-numeric: tabular-nums; }
+.pay-cell > div > span:first-child { color: var(--muted); }
+.pay-cell .pay-due { color: #b45309; } .pay-cell .pay-ok { color: var(--lime-800); }
+.card-head-row { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 0.8rem; }
+.card-head-row h2 { margin: 0; }
+.card-head-row select { width: auto; min-width: 170px; }
+.stmt-table td, .stmt-table th { white-space: nowrap; }
+.stmt-table td:nth-child(2) { white-space: normal; }
+.stmt-open td { background: var(--lime-50); }
+.pager { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; margin-top: 0.8rem; }
+.btn.is-disabled { opacity: 0.4; pointer-events: none; }
+/* calendar opens inside the page flow so a card can never clip it */
+.dp-pop { position: static; margin-top: 6px; box-shadow: none; }
+
+.doc-logo { height: 46px; width: auto; display: block; }

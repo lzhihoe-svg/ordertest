@@ -67,13 +67,28 @@ function requireAdmin(req, res, next) {
 }
 
 function getOrder(id) {
-  return db
+  const o = db
     .prepare(
       `SELECT o.*, u.name AS customer_name, u.company AS customer_company,
               u.phone AS customer_phone, u.username AS customer_username
        FROM orders o JOIN users u ON u.id = o.customer_id WHERE o.id = ?`
     )
     .get(id);
+  if (o) o.partial = isPartial(o);
+  return o;
+}
+// "Order Paid" with money still not covered by any payment reads as "Partially Paid".
+function isPartial(o) {
+  return o.status === 'paid' && payState(o).outstanding > 0.005;
+}
+// Adds the display-only payment figures the order tables need.
+function decorate(orders) {
+  for (const o of orders) {
+    if (o.status === 'cancelled') continue;
+    o.pay = payState(o);
+    o.partial = o.status === 'paid' && o.pay.outstanding > 0.005;
+  }
+  return orders;
 }
 function getItems(orderId) {
   return db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(orderId);
@@ -406,8 +421,256 @@ app.post('/logout', (req, res) => {
   req.session.destroy(() => res.redirect('/login'));
 });
 
+
+// ---------- customer finance: ledger, official receipt, monthly statement ----------
+
+function verifiedPaid(orderId) {
+  return db.prepare("SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE order_id = ? AND status = 'verified'").get(orderId).s;
+}
+// Stored timestamps are UTC; statements are bucketed by Malaysia time (UTC+8).
+function klMonth(ts) {
+  const d = new Date(String(ts).replace(' ', 'T') + 'Z');
+  return new Date(d.getTime() + 8 * 3600000).toISOString().slice(0, 7);
+}
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const monthLabel = (ym) => `${MONTH_NAMES[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
+
+// Every billing and payment movement for one customer, oldest first, with a running balance.
+// Debit = billed to the customer; credit = received from / credited to the customer.
+function customerLedger(userId) {
+  const rows = [];
+  const orders = db.prepare('SELECT * FROM orders WHERE customer_id = ? ORDER BY id').all(userId);
+  for (const o of orders) {
+    const job = o.job_name ? ` - ${o.job_name}` : '';
+    rows.push({ ts: o.created_at, desc: `Invoice ${o.invoice_no}${job}`, ref: o.order_no, debit: o.total, credit: 0 });
+    if (o.credit_applied > 0) rows.push({ ts: o.created_at, desc: `Store credit applied to ${o.invoice_no}`, ref: o.order_no, debit: 0, credit: o.credit_applied });
+    const pays = db.prepare("SELECT * FROM payments WHERE order_id = ? AND status = 'verified' ORDER BY id").all(o.id);
+    let received = o.credit_applied || 0;
+    for (const p of pays) {
+      received += p.amount;
+      rows.push({ ts: p.resolved_at || p.created_at, desc: `Payment received for ${o.invoice_no}`, ref: p.bank_ref || '', debit: 0, credit: p.amount });
+    }
+    if (o.status === 'cancelled') {
+      rows.push({ ts: o.cancelled_at || o.updated_at || o.created_at, desc: `Invoice ${o.invoice_no} cancelled`, ref: o.order_no, debit: 0, credit: o.total });
+      if (o.refund_status && received > 0) {
+        rows.push({
+          ts: o.refund_resolved_at || o.cancelled_at || o.created_at,
+          desc: o.refund_status === 'refunded' ? `Refund paid for ${o.invoice_no}` : `Payment for ${o.invoice_no} converted to store credit`,
+          ref: o.refund_ref || '', debit: round2(received), credit: 0,
+        });
+      }
+    }
+  }
+  rows.sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0));
+  let bal = 0;
+  for (const r of rows) { bal = round2(bal + r.debit - r.credit); r.balance = bal; }
+  return rows;
+}
+function statementFor(userId, ym) {
+  const all = customerLedger(userId);
+  const before = all.filter((r) => klMonth(r.ts) < ym);
+  const rows = all.filter((r) => klMonth(r.ts) === ym);
+  const opening = before.length ? before[before.length - 1].balance : 0;
+  const billed = round2(rows.reduce((n, r) => n + r.debit, 0));
+  const received = round2(rows.reduce((n, r) => n + r.credit, 0));
+  return { rows, opening, billed, received, closing: round2(opening + billed - received) };
+}
+const balText = (n) => (n < -0.005 ? `${V.rm(-n)} CR` : V.rm(n));
+function statementTable(st) {
+  return `<div class="table-wrap"><table class="table table-compact stmt-table">
+    <thead><tr><th>Date</th><th>Description</th><th>Reference</th><th class="num">Debit (Billed)</th><th class="num">Credit (Paid)</th><th class="num">Balance</th></tr></thead>
+    <tbody>
+      <tr class="stmt-open"><td></td><td><strong>Opening balance</strong></td><td></td><td></td><td></td><td class="num"><strong>${balText(st.opening)}</strong></td></tr>
+      ${st.rows.map((r) => `<tr><td data-label="Date">${V.esc(V.fmtDay(r.ts))}</td><td data-label="Description">${V.esc(r.desc)}</td>
+        <td data-label="Reference">${V.esc(r.ref || '-')}</td>
+        <td data-label="Debit" class="num">${r.debit ? V.rm(r.debit) : ''}</td><td data-label="Credit" class="num">${r.credit ? V.rm(r.credit) : ''}</td>
+        <td data-label="Balance" class="num">${balText(r.balance)}</td></tr>`).join('')}
+      ${st.rows.length ? '' : '<tr><td></td><td class="muted">No transactions this month.</td><td></td><td></td><td></td><td></td></tr>'}
+    </tbody>
+    <tfoot><tr><td colspan="3" class="num total-label"><strong>Closing balance</strong></td>
+      <td class="num">${V.rm(st.billed)}</td><td class="num">${V.rm(st.received)}</td><td class="num"><strong>${balText(st.closing)}</strong></td></tr></tfoot>
+  </table></div>`;
+}
+// Shared printable sheet (same look as the invoice) with a Download PDF button.
+function docPage({ title, pdfName, backHref, backLabel, sheet }) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${V.esc(title)}</title>
+<link rel="stylesheet" href="/style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+<body class="invoice-body">
+<div class="invoice-actions no-print">
+  <a class="btn btn-ghost" href="${backHref}">&larr; ${V.esc(backLabel)}</a>
+  <button class="btn btn-primary" onclick="downloadPDF()">Download PDF</button>
+  <button class="btn btn-outline" onclick="window.print()">Print</button>
+</div>
+<div class="invoice-sheet">${sheet}</div>
+<script>
+  function downloadPDF() {
+    if (typeof html2pdf === 'undefined') { window.print(); return; }
+    html2pdf().set({
+      margin: [8, 8, 10, 8],
+      filename: ${JSON.stringify(pdfName)} + '.pdf',
+      image: { type: 'jpeg', quality: 0.96 },
+      html2canvas: { scale: 2, useCORS: true },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+    }).from(document.querySelector('.invoice-sheet')).save();
+  }
+  if (new URLSearchParams(location.search).get('download') === '1') {
+    window.addEventListener('load', () => setTimeout(downloadPDF, 300));
+  }
+</script>
+</body>
+</html>`;
+}
+
+// Official receipt: every verified payment received against one order.
+app.get(['/orders/:id/receipt', '/admin/orders/:id/receipt'], (req, res) => {
+  const user = currentUser(req);
+  if (!user) return res.redirect('/login');
+  const order = getOrder(req.params.id);
+  if (!order) return res.status(404).send('Order not found');
+  if (user.role !== 'admin' && order.customer_id !== user.id) return res.status(404).send('Order not found');
+  const back = user.role === 'admin' ? `/admin/orders/${order.id}` : `/orders/${order.id}`;
+  const pays = db.prepare("SELECT * FROM payments WHERE order_id = ? AND status = 'verified' ORDER BY id").all(order.id);
+  if (!pays.length) {
+    flash(req, 'error', 'A receipt is available once a payment has been verified.');
+    return res.redirect(back);
+  }
+  const received = round2(pays.reduce((n, p) => n + p.amount, 0));
+  const balance = round2(Math.max(order.total - received - (order.credit_applied || 0), 0));
+  const customerLabel = order.customer_company || order.customer_name;
+  const receiptNo = order.invoice_no.replace(/^INV/i, 'RCP');
+  const pdfName = `${receiptNo} - ${order.job_name || customerLabel} - ${V.rm(received).replace(/\s/g, '')}`;
+  const sheet = `
+  <header class="inv-head">
+    <div>
+      <div class="inv-brand"><img class="doc-logo" src="/logo.webp" alt="Aramega"> Aramega Textile Sdn Bhd</div>
+      <div class="muted small">Official Receipt</div>
+    </div>
+    <div class="inv-title">
+      <h1>RECEIPT</h1>
+      <table class="inv-meta">
+        <tr><td>Receipt No</td><td><strong>${V.esc(receiptNo)}</strong></td></tr>
+        <tr><td>Invoice No</td><td>${V.esc(order.invoice_no)}</td></tr>
+        <tr><td>Order No</td><td>${V.esc(order.order_no)}</td></tr>
+        ${order.job_name ? `<tr><td>Job</td><td>${V.esc(order.job_name)}</td></tr>` : ''}
+        <tr><td>Status</td><td>${balance <= 0 ? '<strong class="paid">PAID IN FULL</strong>' : `<strong class="unpaid">PARTIALLY PAID</strong>`}</td></tr>
+      </table>
+    </div>
+  </header>
+  <section class="inv-billto">
+    <h3>Received From</h3>
+    <p><strong>${V.esc(customerLabel)}</strong><br>${V.esc(order.customer_name)}${order.customer_phone ? '<br>' + V.esc(order.customer_phone) : ''}</p>
+  </section>
+  <table class="table inv-items">
+    <thead><tr><th>#</th><th>Date Received</th><th>Bank Reference</th><th class="num">Amount</th></tr></thead>
+    <tbody>${pays.map((p, i) => `<tr><td>${i + 1}</td><td>${V.esc(V.fmtDay(p.resolved_at || p.created_at))}</td>
+      <td>${V.esc(p.bank_ref || '-')}</td><td class="num">${V.rm(p.amount)}</td></tr>`).join('')}</tbody>
+    <tfoot>
+      <tr><td colspan="3" class="num total-label"><strong>TOTAL RECEIVED</strong></td><td class="num inv-total"><strong>${V.rm(received)}</strong></td></tr>
+      <tr><td colspan="3" class="num total-label">Invoice Total</td><td class="num">${V.rm(order.total)}</td></tr>
+      ${order.credit_applied > 0 ? `<tr><td colspan="3" class="num total-label">Store Credit Applied</td><td class="num">${V.rm(order.credit_applied)}</td></tr>` : ''}
+      <tr><td colspan="3" class="num total-label"><strong>BALANCE DUE</strong></td><td class="num"><strong>${V.rm(balance)}</strong></td></tr>
+    </tfoot>
+  </table>
+  <p class="muted small">This receipt confirms the payments listed above have been received and verified by Aramega Textile Sdn Bhd.</p>`;
+  res.send(docPage({ title: pdfName, pdfName, backHref: back, backLabel: 'Back to Order', sheet }));
+});
+
+// Monthly statement of account as a printable / downloadable sheet.
+app.get('/account/statement', requireCustomer, (req, res) => {
+  const ym = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : klMonth(new Date().toISOString().slice(0, 19));
+  const st = statementFor(req.user.id, ym);
+  const label = req.user.company || req.user.name;
+  const pdfName = `Statement ${ym} - ${label}`;
+  const sheet = `
+  <header class="inv-head">
+    <div>
+      <div class="inv-brand"><img class="doc-logo" src="/logo.webp" alt="Aramega"> Aramega Textile Sdn Bhd</div>
+      <div class="muted small">Statement of Account</div>
+    </div>
+    <div class="inv-title">
+      <h1>STATEMENT</h1>
+      <table class="inv-meta">
+        <tr><td>Period</td><td><strong>${V.esc(monthLabel(ym))}</strong></td></tr>
+        <tr><td>Opening balance</td><td>${balText(st.opening)}</td></tr>
+        <tr><td>Billed</td><td>${V.rm(st.billed)}</td></tr>
+        <tr><td>Payments / credits</td><td>${V.rm(st.received)}</td></tr>
+        <tr><td>Closing balance</td><td><strong>${balText(st.closing)}</strong></td></tr>
+      </table>
+    </div>
+  </header>
+  <section class="inv-billto"><h3>Account</h3><p><strong>${V.esc(label)}</strong><br>${V.esc(req.user.name)}</p></section>
+  ${statementTable(st)}
+  <section class="inv-payinfo">
+    <h3>Payment Info:</h3>
+    <p>Bank Name: CIMB<br>Beneficiary Name: Aramega Textile Sdn Bhd<br>Account Number: 8605494198</p>
+  </section>`;
+  res.send(docPage({ title: pdfName, pdfName, backHref: '/account', backLabel: 'Back to My Account', sheet }));
+});
+
 app.get('/account', requireCustomer, (req, res) => {
   const credit = creditBalance(req.user.id);
+  const ledger = customerLedger(req.user.id);
+  const nowYm = klMonth(new Date().toISOString().slice(0, 19));
+  const months = [...new Set([nowYm, ...ledger.map((r) => klMonth(r.ts))])].sort().reverse();
+  const ym = months.includes(req.query.month) ? req.query.month : nowYm;
+  const st = statementFor(req.user.id, ym);
+  // Store credit movements with a running balance, newest first.
+  let cbal = 0;
+  const creditRows = db.prepare('SELECT * FROM credits WHERE customer_id = ? ORDER BY id').all(req.user.id)
+    .map((c) => { cbal = round2(cbal + c.amount); return { ...c, balance: cbal }; }).reverse();
+  // Recent financial transactions: newest first, 10 per page.
+  const recent = [...ledger].reverse();
+  const pages = Math.max(1, Math.ceil(recent.length / 10));
+  const page = Math.min(Math.max(parseInt(req.query.tx, 10) || 1, 1), pages);
+  const pageRows = recent.slice((page - 1) * 10, page * 10);
+  const txLink = (n) => `/account?month=${ym}&tx=${n}#transactions`;
+  const finance = `
+  <div class="card" id="statement">
+    <div class="card-head-row"><h2>Monthly Statement</h2>
+      <form method="get" action="/account" class="inline-form">
+        <select name="month" onchange="this.form.submit()" aria-label="Statement month">
+          ${months.map((m) => `<option value="${m}" ${m === ym ? 'selected' : ''}>${monthLabel(m)}</option>`).join('')}
+        </select>
+        <a class="btn btn-primary btn-sm" href="/account/statement?month=${ym}&download=1" target="_blank">Download PDF Statement</a>
+      </form></div>
+    <div class="pay-summary">
+      <div><span class="muted small">Opening Balance</span><strong>${balText(st.opening)}</strong></div>
+      <div><span class="muted small">Billed</span><strong>${V.rm(st.billed)}</strong></div>
+      <div><span class="muted small">Payments / Credits</span><strong>${V.rm(st.received)}</strong></div>
+      <div class="${st.closing > 0 ? 'pay-due' : 'pay-ok'}"><span class="muted small">Closing Balance</span><strong>${balText(st.closing)}</strong></div>
+    </div>
+    ${statementTable(st)}
+  </div>
+  <div class="card" id="credit-transactions">
+    <h2>Store Credit Transactions</h2>
+    ${creditRows.length ? `<div class="table-wrap"><table class="table table-compact">
+      <thead><tr><th>Date</th><th>Description</th><th class="num">Credit In</th><th class="num">Credit Used</th><th class="num">Balance</th></tr></thead>
+      <tbody>${creditRows.map((c) => `<tr><td data-label="Date">${V.esc(V.fmtDay(c.created_at))}</td><td data-label="Description">${V.esc(c.note || '-')}</td>
+        <td data-label="Credit In" class="num">${c.amount > 0 ? V.rm(c.amount) : ''}</td><td data-label="Credit Used" class="num">${c.amount < 0 ? V.rm(-c.amount) : ''}</td>
+        <td data-label="Balance" class="num">${V.rm(c.balance)}</td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="muted">No store credit transactions yet.</p>'}
+  </div>
+  <div class="card" id="transactions">
+    <h2>Recent Financial Transactions</h2>
+    ${pageRows.length ? `<div class="table-wrap"><table class="table table-compact">
+      <thead><tr><th>Date</th><th>Description</th><th>Reference</th><th class="num">Debit (Billed)</th><th class="num">Credit (Paid)</th><th class="num">Balance</th></tr></thead>
+      <tbody>${pageRows.map((r) => `<tr><td data-label="Date">${V.esc(V.fmtDay(r.ts))}</td><td data-label="Description">${V.esc(r.desc)}</td>
+        <td data-label="Reference">${V.esc(r.ref || '-')}</td>
+        <td data-label="Debit" class="num">${r.debit ? V.rm(r.debit) : ''}</td><td data-label="Credit" class="num">${r.credit ? V.rm(r.credit) : ''}</td>
+        <td data-label="Balance" class="num">${balText(r.balance)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="pager">
+      ${page > 1 ? `<a class="btn btn-outline btn-sm" href="${txLink(page - 1)}">&larr; Previous</a>` : '<span class="btn btn-outline btn-sm is-disabled">&larr; Previous</span>'}
+      <span class="muted small">Page ${page} of ${pages}</span>
+      ${page < pages ? `<a class="btn btn-outline btn-sm" href="${txLink(page + 1)}">Next &rarr;</a>` : '<span class="btn btn-outline btn-sm is-disabled">Next &rarr;</span>'}
+    </div>` : '<p class="muted">No transactions yet.</p>'}
+  </div>`;
   const body = `
   <div class="page-head"><div><h1>My Account</h1><p class="muted">${V.esc(req.user.name)} &middot; ${V.esc(req.user.company)}</p></div></div>
   <div class="grid-2">
@@ -426,6 +689,7 @@ app.get('/account', requireCustomer, (req, res) => {
       </form>
     </div>
   </div>
+  ${finance}
   <div class="grid-2">
     <div class="card">
       <h2>Change Password</h2>
@@ -578,7 +842,7 @@ app.get('/', requireCustomer, (req, res) => {
       <a class="btn btn-primary" href="/orders/new">+ New Order</a>
     </div>
   </div>
-  ${V.ordersTable(orders.slice(0, 5))}
+  ${V.ordersTable(decorate(orders.slice(0, 5)), { balance: true })}
   ${banners.length > 1 ? `<script>
     (function () {
       const track = document.getElementById('hero-track');
@@ -632,18 +896,6 @@ app.get('/orders', requireCustomer, (req, res) => {
       if (st.outstanding > 0) o.action_note = `Balance due: ${V.rm(st.outstanding)}`;
     }
   }
-  // Payment details + the customer's own uploaded receipt slips, as proof of payment.
-  const PAY_LABEL = { pending: 'Checking', verified: 'Verified', rejected: 'Rejected' };
-  const payStmt = db.prepare('SELECT * FROM payments WHERE order_id = ? ORDER BY id');
-  for (const o of orders) {
-    const pays = payStmt.all(o.id);
-    if (!pays.length) continue;
-    const st = payState(o);
-    o.pay_html = `<div class="pay-mini-sum">Paid ${V.rm(st.paid)}${st.balance > 0 ? ` <span class="muted">&middot; balance ${V.rm(st.balance)}</span>` : ''}</div>` +
-      pays.map((p) => `<div class="pay-mini">${V.rm(p.amount)} <span class="pay-st pay-st-${p.status}">${PAY_LABEL[p.status]}</span>${
-        p.bank_ref ? ` <span class="muted">Ref ${V.esc(p.bank_ref)}</span>` : ''}${
-        p.file_id ? ` <a href="/files/${p.file_id}" download title="Download the receipt you uploaded">&#11015; Receipt</a>` : ''}</div>`).join('');
-  }
   const chips = FILTERS.map(([k, label]) => {
     const n = k === 'all' ? all.length : all.filter((o) => o.status === k).length;
     if (k !== 'all' && n === 0) return '';
@@ -655,7 +907,7 @@ app.get('/orders', requireCustomer, (req, res) => {
     <a class="btn btn-primary" href="/orders/new">+ New Order</a>
   </div>
   <div class="chip-row">${chips}</div>
-  ${orders.length ? V.ordersTable(orders, { payments: true }) : `<div class="empty">No ${sel === 'all' ? '' : 'matching '}orders${sel === 'all' ? ' yet' : ''}.</div>`}`;
+  ${orders.length ? V.ordersTable(decorate(orders), { payments: true }) : `<div class="empty">No ${sel === 'all' ? '' : 'matching '}orders${sel === 'all' ? ' yet' : ''}.</div>`}`;
   render(req, res, { title: 'My Orders', user: req.user, body, active: 'orders' });
 });
 
@@ -666,13 +918,15 @@ app.get('/invoices', requireCustomer, (req, res) => {
     .prepare(`SELECT o.*, (SELECT COUNT(*) FROM order_items i WHERE i.order_id = o.id) AS item_count
               FROM orders o WHERE o.customer_id = ? ORDER BY o.id DESC`)
     .all(req.user.id);
+  decorate(orders);
   const rows = orders.map((o) => `<tr class="${o.status === 'cancelled' ? 'inv-void' : ''}">
     <td data-label="Invoice #"><a href="/orders/${o.id}/invoice" target="_blank"><strong>${V.esc(o.invoice_no)}</strong></a></td>
     <td data-label="Order #"><a href="/orders/${o.id}">${V.esc(o.order_no)}</a><div class="muted small">${V.esc(o.job_name || '')}</div></td>
     <td data-label="Order Date">${V.esc(V.fmtDay(o.created_at))}</td>
     <td data-label="Total" class="num">${V.rm(o.total)}</td>
-    <td data-label="Status">${o.status === 'cancelled' ? '<span class="badge badge-cancelled">Cancelled</span>' : V.statusBadge(o.status)}</td>
-    <td data-label=""><a class="btn btn-sm btn-primary" href="/orders/${o.id}/invoice?download=1" target="_blank">Download Invoice</a></td>
+    <td data-label="Status">${o.status === 'cancelled' ? '<span class="badge badge-cancelled">Cancelled</span>' : V.statusBadge(o.status, o.partial)}</td>
+    <td data-label=""><div class="q-actions"><a class="btn btn-sm btn-primary" href="/orders/${o.id}/invoice?download=1" target="_blank">Download Invoice</a>
+      ${verifiedPaid(o.id) > 0 ? `<a class="btn btn-sm btn-outline" href="/orders/${o.id}/receipt?download=1" target="_blank">Download Receipt</a>` : ''}</div></td>
   </tr>`).join('');
   const body = `
   <div class="page-head">
@@ -727,6 +981,8 @@ function matrixSlot(p, names) {
   if (names.has(`${n} (Kids)`)) return { family: n, label: 'Adult' };
   return { family: 'Extras', label: n };
 }
+// Cells always read: SS, LS, Sleeveless, then SS Kids, LS Kids.
+const SLOT_RANK = { SS: 0, LS: 1, Sleeveless: 2, 'SS Kids': 3, 'LS Kids': 4, 'Sleeveless Kids': 5 };
 function productMatrix(userId, prefill = {}) {
   const products = db.prepare('SELECT * FROM products WHERE active = 1 ORDER BY id').all();
   const names = new Set(products.map((p) => p.name));
@@ -753,7 +1009,7 @@ function productMatrix(userId, prefill = {}) {
         ${p.moq > 1 ? `<span class="qm-moq">min ${p.moq}</span>` : ''}
       </label>`;
     if (!fams.has(slot.family)) fams.set(slot.family, []);
-    fams.get(slot.family).push(cell);
+    fams.get(slot.family).push({ cell, rank: SLOT_RANK[slot.label] ?? 9 });
   }
   // Add-ons and one-off extras always sit below the garment styles.
   for (const tail of ['Add Ons', 'Extras']) {
@@ -764,7 +1020,7 @@ function productMatrix(userId, prefill = {}) {
       <span class="muted small">SS = Short Sleeve &middot; LS = Long Sleeve &middot; price is per piece</span></div>
     ${[...fams].map(([fam, cells]) => `<div class="qm-row">
       <div class="qm-family">${V.esc(fam)}</div>
-      <div class="qm-cells">${cells.join('')}</div>
+      <div class="qm-cells">${cells.sort((a, b) => a.rank - b.rank).map((c) => c.cell).join('')}</div>
     </div>`).join('')}
   </div>`;
   return { html, pricing };
@@ -1269,14 +1525,18 @@ function refundBanner(order, { isAdmin }) {
 app.get('/orders/:id', requireCustomer, (req, res) => {
   const order = getOrder(req.params.id);
   if (!order || order.customer_id !== req.user.id) return res.status(404).send('Order not found');
-  // While money is still owed, the payment section leads the page.
-  const payTop = PAYABLE.includes(order.status) && payState(order).outstanding > 0.005;
+  // The payment section leads the page only while nothing at all has been paid; once a
+  // payment is in, the order status matters more and payment moves to the bottom.
+  const pst = payState(order);
+  const payTop = PAYABLE.includes(order.status) && pst.outstanding > 0.005 && pst.paid + pst.pending <= 0.005;
+  const hasReceipt = verifiedPaid(order.id) > 0;
   const body = `
   <div class="page-head">
     <div><h1>Order ${V.esc(order.order_no)}</h1><p class="muted">${order.job_name ? `<strong>${V.esc(order.job_name)}</strong> &middot; ` : ''}Submitted ${V.esc(V.fmtDate(order.created_at))} &middot; Last update ${V.esc(V.fmtDate(order.updated_at || order.created_at))}</p></div>
     <div class="head-actions">
-      ${V.statusBadge(order.status)}
+      ${V.statusBadge(order.status, order.partial)}
       ${order.status !== 'cancelled' ? `<a class="btn btn-primary" href="/orders/${order.id}/invoice" target="_blank">View Invoice</a>` : ''}
+      ${hasReceipt ? `<a class="btn btn-outline" href="/orders/${order.id}/receipt" target="_blank">View Receipt</a>` : ''}
       <a class="btn btn-outline" href="/orders/new?reorder=${order.id}">Re-order</a>
     </div>
   </div>
@@ -1302,19 +1562,7 @@ app.get('/orders/:id', requireCustomer, (req, res) => {
   ${order.status !== 'cancelled' ? (payTop ? artworkCard(order, { isAdmin: false }) : `<div class="grid-2">
     ${artworkCard(order, { isAdmin: false })}
     ${paymentsCard(order, { isAdmin: false })}
-  </div>`) : ''}
-  ${PRE_CONFIRM.includes(order.status) ? `
-  <div class="card cancel-card">
-    <h2>Cancel Order</h2>
-    <p class="muted small">You can cancel this order while it is still awaiting confirmation. Once our team confirms it and production starts, cancellation is no longer possible from here — contact us instead. Any verified payment will be refunded or converted to store credit.</p>
-    <form method="post" action="/orders/${order.id}/cancel" class="stack"
-      onsubmit="return confirm('Are you sure you want to cancel this order? This cannot be undone.')">
-      <label><span class="lbl">Reason for cancellation <span class="req-chip">Required</span></span>
-        <input name="reason" required maxlength="300" placeholder="e.g. wrong quantity, need to change artwork">
-      </label>
-      <button class="btn btn-danger" type="submit">Cancel This Order</button>
-    </form>
-  </div>` : ''}`;
+  </div>`) : ''}`;
   render(req, res, { title: `Order ${order.order_no}`, user: req.user, body, active: 'orders' });
 });
 
@@ -1408,24 +1656,10 @@ app.post('/orders/:id/resubmit', requireCustomer, (req, res) => {
   res.redirect(`/orders/${order.id}`);
 });
 
+// Customers can no longer cancel orders themselves; only admin can cancel.
 app.post('/orders/:id/cancel', requireCustomer, (req, res) => {
-  const order = getOrder(req.params.id);
-  if (!order || order.customer_id !== req.user.id) return res.status(404).send('Order not found');
-  // Rule: customers can cancel only while the order is still awaiting confirmation.
-  if (!PRE_CONFIRM.includes(order.status)) {
-    flash(req, 'error', 'This order has already been confirmed and can no longer be cancelled from here. Please contact us.');
-    return res.redirect(`/orders/${order.id}`);
-  }
-  const reason = String(req.body.reason || '').trim().slice(0, 300);
-  if (!reason) {
-    flash(req, 'error', 'Please give a reason for the cancellation.');
-    return res.redirect(`/orders/${order.id}`);
-  }
-  db.prepare("UPDATE orders SET status = 'cancelled', cancelled_at = datetime('now'), cancel_reason = ? WHERE id = ?")
-    .run(reason, order.id);
-  logEvent(order.id, req.user, 'cancelled', reason);
-  flash(req, 'success', `Order ${order.order_no} has been cancelled.`);
-  res.redirect(`/orders/${order.id}`);
+  flash(req, 'error', 'Orders can only be cancelled by our team. Please contact us.');
+  res.redirect(`/orders/${req.params.id}`);
 });
 
 // ---------- quotations (instant, auto-priced) ----------
@@ -1734,7 +1968,7 @@ app.get(['/quotes/:id/doc', '/admin/quotes/:id/doc'], (req, res) => {
 <div class="invoice-sheet">
   <header class="inv-head">
     <div>
-      <div class="inv-brand"><span class="brand-mark">A</span> Aramega Textile Sdn Bhd</div>
+      <div class="inv-brand"><img class="doc-logo" src="/logo.webp" alt="Aramega"> Aramega Textile Sdn Bhd</div>
       <div class="muted small">Order Portal Quotation</div>
     </div>
     <div class="inv-title">
@@ -1979,7 +2213,7 @@ app.get(['/orders/:id/invoice', '/admin/orders/:id/invoice'], (req, res) => {
   <div class="paid-stamp" aria-hidden="true"><span>PAID</span></div>` : ''}
   <header class="inv-head">
     <div>
-      <div class="inv-brand"><span class="brand-mark">A</span> Aramega Textile Sdn Bhd</div>
+      <div class="inv-brand"><img class="doc-logo" src="/logo.webp" alt="Aramega"> Aramega Textile Sdn Bhd</div>
       <div class="muted small">Order Portal Invoice</div>
     </div>
     <div class="inv-title">
@@ -2154,7 +2388,7 @@ app.get('/admin', requireAdmin, (req, res) => {
   <div class="page-head"><div><h1>All Orders</h1><p class="muted">Review, verify and update customer orders.</p></div></div>
   ${stats}
   ${tabs}
-  ${V.ordersTable(orders, { adminView: true })}`;
+  ${V.ordersTable(decorate(orders), { adminView: true })}`;
   render(req, res, { title: 'Admin - Orders', user: req.user, body, active: 'orders' });
 });
 
@@ -2277,7 +2511,7 @@ app.get('/admin/orders/:id', requireAdmin, (req, res) => {
     <div><h1>Order ${V.esc(order.order_no)}</h1>
       <p class="muted">${order.job_name ? `<strong>${V.esc(order.job_name)}</strong> &middot; ` : ''}${V.esc(order.customer_company || order.customer_name)} &middot; Submitted ${V.esc(V.fmtDate(order.created_at))} &middot; Last update ${V.esc(V.fmtDate(order.updated_at || order.created_at))}</p></div>
     <div class="head-actions">
-      ${V.statusBadge(order.status)}
+      ${V.statusBadge(order.status, order.partial)}
       <a class="btn btn-outline" href="/admin/orders/${order.id}/invoice" target="_blank">View Invoice</a>
     </div>
   </div>

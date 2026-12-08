@@ -40,7 +40,9 @@ function fmtDay(iso) {
   return d.toLocaleDateString('en-GB', { timeZone: 'Asia/Kuala_Lumpur', day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
-function statusBadge(status) {
+function statusBadge(status, partial) {
+  // A paid order that still has an unpaid portion shows as "Partially Paid".
+  if (status === 'paid' && partial) return '<span class="badge badge-partial">Partially Paid</span>';
   const s = STATUS[status] || { label: status };
   return `<span class="badge badge-${esc(status)}">${esc(s.label)}</span>`;
 }
@@ -61,7 +63,7 @@ function timeline(order) {
   return `<ol class="timeline">${STATUS_ORDER.map((s, i) => `
     <li class="${i < current ? 'done' : i === current ? 'current' : ''}">
       <span class="dot">${i < current ? '&#10003;' : i === current ? '&#9679;' : ''}</span>
-      <span class="tl-label">${esc(STATUS[s].label)}</span>
+      <span class="tl-label">${esc(s === 'paid' && order.partial && order.status === 'paid' ? 'Partially Paid' : STATUS[s].label)}</span>
       <span class="tl-date">${i <= current ? esc(fmtDate(dates[s])) : ''}</span>
     </li>`).join('')}
   </ol>`;
@@ -100,7 +102,7 @@ function layout({ title, user, body, flash, active = '', whatsapp = '' }) {
 <header class="topbar">
   <div class="topbar-inner">
     <a class="brand" href="${user && user.role === 'admin' ? '/admin' : '/'}">
-      <span class="brand-logo"><img src="https://www.aramega.com.my/wp-content/uploads/2022/12/cropped-cropped-cropped-cropped-imageedit_1_9771480102-e1672820391435.png" alt="Aramega" onerror="this.closest('.brand-logo').textContent='A'"></span>
+      <span class="brand-logo"><img src="/logo.webp" alt="Aramega" onerror="this.closest('.brand-logo').textContent='A'"></span>
       Aramega <span class="brand-sub">Order Portal</span>
     </a>
     ${user ? `
@@ -207,7 +209,7 @@ function loginPage({ error }) {
 </head>
 <body class="login-body">
 <div class="login-card">
-  <div class="login-logo"><img src="https://www.aramega.com.my/wp-content/uploads/2022/12/cropped-cropped-cropped-cropped-imageedit_1_9771480102-e1672820391435.png" alt="Aramega Textile Sdn Bhd" class="login-logo-img" onerror="this.outerHTML='<span class=&quot;brand-mark big&quot;>A</span>'"></div>
+  <div class="login-logo"><img src="/logo.webp" alt="Aramega Textile Sdn Bhd" class="login-logo-img" onerror="this.outerHTML='<span class=&quot;brand-mark big&quot;>A</span>'"></div>
   <h1>Aramega Order Portal</h1>
   <p class="muted">Sign in with the username and password provided to you.</p>
   ${error ? `<div class="flash flash-error">${esc(error)}</div>` : ''}
@@ -227,7 +229,7 @@ function loginPage({ error }) {
 
 // ---------- shared order table ----------
 
-function ordersTable(orders, { adminView = false, payments = false } = {}) {
+function ordersTable(orders, { adminView = false, payments = false, balance = false } = {}) {
   if (!orders.length) {
     return `<div class="empty">No orders yet.${adminView ? '' : ' <a href="/orders/new">Place your first order</a>.'}</div>`;
   }
@@ -235,19 +237,23 @@ function ordersTable(orders, { adminView = false, payments = false } = {}) {
   return `<div class="table-wrap"><table class="table table-compact">
 <thead><tr>
   <th>Order #</th><th>Job Name</th>${adminView ? '<th>Customer</th>' : ''}
-  <th class="num">Qty</th><th>Date Submitted</th><th>Status</th><th>Last Update</th><th class="num">Total</th>${payments ? '<th>Payment</th>' : ''}<th></th>
+  <th class="num">Qty</th><th>Date Submitted</th><th>Status</th><th>Last Update</th>${payments ? '<th>Payment</th>' : `<th class="num">${balance ? 'Balance Unpaid' : 'Total'}</th>`}<th></th>
 </tr></thead>
 <tbody>
 ${orders.map((o) => `<tr>
   <td data-label="Order #"><a href="${base}${o.id}"><strong>${esc(o.order_no)}</strong></a><div class="muted small">${esc(o.invoice_no)}</div></td>
-  <td data-label="Job Name">${esc(o.job_name || '-')}</td>
+  <td data-label="Job Name" class="col-job">${esc(o.job_name || '-')}</td>
   ${adminView ? `<td data-label="Customer">${esc(o.customer_name)}</td>` : ''}
   <td data-label="Qty" class="num">${o.total_qty != null ? Number(o.total_qty).toLocaleString('en-MY') : '-'}</td>
   <td data-label="Date Submitted">${esc(fmtDay(o.created_at))}</td>
-  <td data-label="Status">${statusBadge(o.status)}${o.action_note ? `<div class="action-note">&#9888; ${esc(o.action_note)}</div>` : ''}</td>
+  <td data-label="Status" class="col-status">${statusBadge(o.status, o.partial)}${o.action_note ? `<div class="action-note">&#9888; ${esc(o.action_note)}</div>` : ''}</td>
   <td data-label="Last Update">${esc(fmtDay(o.updated_at || o.created_at))}</td>
-  <td data-label="Total" class="num">${rm(o.total)}</td>
-  ${payments ? `<td data-label="Payment" class="pay-cell">${o.pay_html || '<span class="muted">-</span>'}</td>` : ''}
+  ${payments ? `<td data-label="Payment" class="pay-cell">${o.pay
+    ? `<div><span>Balance</span><strong class="${o.pay.balance > 0 ? 'pay-due' : 'pay-ok'}">${rm(o.pay.balance)}</strong></div>
+       <div><span>Billed</span><span>${rm(o.total)}</span></div>
+       <div><span>Paid</span><span>${rm(o.pay.paid)}</span></div>`
+    : '<span class="muted">-</span>'}</td>`
+    : `<td data-label="${balance ? 'Balance Unpaid' : 'Total'}" class="num">${balance ? (o.pay ? rm(o.pay.balance) : '-') : rm(o.total)}</td>`}
   <td data-label=""><a class="btn btn-sm btn-outline" href="${base}${o.id}">View</a></td>
 </tr>`).join('')}
 </tbody></table></div>`;
