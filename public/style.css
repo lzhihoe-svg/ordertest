@@ -859,3 +859,9 @@ body:has(.container-wide) .topbar-inner { max-width: 1440px; }
 
 .status-override > summary { display: inline-flex; list-style: none; cursor: pointer; }
 .status-override > summary::-webkit-details-marker { display: none; }
+
+/* Update Order Status sits with the buttons at the top of the admin order page; its form drops down below it */
+.head-actions .status-override { position: relative; }
+.head-actions .status-override > form, .head-actions .status-override > .stack { position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: min(340px, calc(100vw - 2rem)); margin: 0 !important;
+  background: #fff; border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,0.16); padding: 0.9rem; text-align: left; }
+.head-actions .status-override > p { display: none; }

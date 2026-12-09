@@ -2575,21 +2575,6 @@ app.get('/admin/orders/:id', requireAdmin, (req, res) => {
         <form method="post" action="/admin/orders/${order.id}/status" class="stack">
           ${actionBtn}
         </form>
-        <hr class="divider">
-        <details class="status-override">
-          <summary class="btn btn-outline btn-sm">Update Order Status</summary>
-          <form method="post" action="/admin/orders/${order.id}/set-status" class="stack" style="margin-top:0.75rem"
-            onsubmit="return confirm('Change the status of this order?')">
-            <label>New status
-              <select name="status" required>
-                ${MANUAL_STATUSES.map((st) => `<option value="${st}" ${st === order.status ? 'selected' : ''}>${V.esc(V.STATUS[st].label)}</option>`).join('')}
-              </select></label>
-            <label><span class="lbl">Reason <span class="req-chip">Required</span></span>
-              <input name="reason" required maxlength="200" placeholder="e.g. marked complete by mistake"></label>
-            <button class="btn btn-primary" type="submit">Update Status</button>
-          </form>
-          <p class="muted small">Sets the status directly, skipping the usual checks. The change is recorded in the order history and the customer sees the new status.</p>
-        </details>
         ${['submitted', 'paid', 'needs_revision', 'confirmed'].includes(order.status) ? `
         <hr class="divider">
         <details>
@@ -2626,6 +2611,20 @@ app.get('/admin/orders/:id', requireAdmin, (req, res) => {
       <a class="btn btn-outline" href="/admin/orders/${order.id}/invoice" target="_blank">View Invoice</a>
       ${receiptable(order.id) ? `<a class="btn btn-outline" href="/admin/orders/${order.id}/receipt" target="_blank">View Receipt</a>` : ''}
       <a class="btn btn-ghost" href="/admin/customers/${order.customer_id}/account">Customer Account</a>
+      ${order.status !== 'cancelled' ? `        <details class="status-override">
+          <summary class="btn btn-primary">Update Order Status</summary>
+          <form method="post" action="/admin/orders/${order.id}/set-status" class="stack" style="margin-top:0.75rem"
+            onsubmit="return confirm('Change the status of this order?')">
+            <label>New status
+              <select name="status" required>
+                ${MANUAL_STATUSES.map((st) => `<option value="${st}" ${st === order.status ? 'selected' : ''}>${V.esc(V.STATUS[st].label)}</option>`).join('')}
+              </select></label>
+            <label><span class="lbl">Reason <span class="req-chip">Required</span></span>
+              <input name="reason" required maxlength="200" placeholder="e.g. marked complete by mistake"></label>
+            <button class="btn btn-primary" type="submit">Update Status</button>
+          </form>
+          <p class="muted small">Sets the status directly, skipping the usual checks. The change is recorded in the order history and the customer sees the new status.</p>
+        </details>` : ''}
     </div>
   </div>
   ${refundBanner(order, { isAdmin: true })}
