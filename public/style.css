@@ -823,3 +823,13 @@ label > .lbl { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap
 /* payment status shown on "Needs Your Attention" items */
 .badge-unpaid { background: #fde8e6; color: #b42318; border: 1px solid #f7c1bb; }
 .attn-status { margin-top: 0.35rem; }
+
+/* compact "Needs Your Attention" rows: order, payment status and note on one line */
+:has(> .attn-status) { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.6rem; row-gap: 0.15rem; min-width: 0; }
+:has(> .attn-status) > .attn-status, :has(> .attn-status) > .action-note { margin: 0; }
+:has(> .attn-status) > .attn-status .badge { padding-top: 0.12rem; padding-bottom: 0.12rem; font-size: 0.72rem; }
+:has(> :has(> .attn-status)) { padding-top: 0.35rem !important; padding-bottom: 0.35rem !important; }
+:has(> :has(> .attn-status)) > .btn, :has(> :has(> .attn-status)) > button { padding-top: 0.3rem; padding-bottom: 0.3rem; }
+.attn-list { gap: 0.4rem; }
+:has(> .attn-status) > a { flex: 0 0 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
+:has(> .attn-status) > .action-note { font-size: 0.78rem; flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

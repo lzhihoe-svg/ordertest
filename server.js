@@ -794,9 +794,9 @@ app.get('/', requireCustomer, (req, res) => {
       const st = payState(o);
       balanceDue = round2(balanceDue + st.balance);
       if (o.status === 'submitted') {
-        attention.push({ o, badge: '<span class="badge badge-unpaid">Unpaid</span>', note: 'Payment needed — pay 50% or 100% within 3 hours of submission', cta: 'Pay Now' });
+        attention.push({ o, badge: '<span class="badge badge-unpaid">Unpaid</span>', note: 'Pay within 3 hours of submission', cta: 'Pay Now' });
       } else if (st.outstanding > 0) {
-        attention.push({ o, badge: st.paid + st.pending > 0.005 ? '<span class="badge badge-partial">Partially Paid</span>' : '<span class="badge badge-unpaid">Unpaid</span>', note: `Balance due ${V.rm(st.outstanding)} — pay before delivery`, cta: 'Pay Balance' });
+        attention.push({ o, badge: st.paid + st.pending > 0.005 ? '<span class="badge badge-partial">Partially Paid</span>' : '<span class="badge badge-unpaid">Unpaid</span>', note: `Balance due ${V.rm(st.outstanding)}`, cta: 'Pay Balance' });
       }
     }
     if (o.status === 'needs_revision') attention.push({ o, note: 'Revision requested — fix and resubmit', cta: 'Fix & Resubmit' });
