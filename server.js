@@ -1042,7 +1042,7 @@ function productMatrix(userId, prefill = {}) {
     pricing[p.id] = {
       base: priceFor(userId, p.id, 1),
       moq: p.moq,
-      tiers: override || p.fixed_price != null ? [] : tiersFor(p.id),
+      tiers: override || p.fixed_price != null || db.prepare('SELECT 1 FROM customer_offsets WHERE customer_id = ? AND product_id = ?').get(userId, p.id) ? [] : tiersFor(p.id),
       addon: !!slot.addon,
     };
     const start = priceFor(userId, p.id, p.moq);
@@ -3428,6 +3428,8 @@ app.get('/admin/customers/:id/pricing', requireAdmin, (req, res) => {
   for (const r of db.prepare('SELECT * FROM customer_prices WHERE customer_id = ?').all(c.id)) {
     overrides[r.product_id] = r.price;
   }
+  const custOffsets = {};
+  for (const r of db.prepare('SELECT * FROM customer_offsets WHERE customer_id = ?').all(c.id)) custOffsets[r.product_id] = r.offset;
   const rows = products
     .map(
       (p) => {
@@ -3440,6 +3442,10 @@ app.get('/admin/customers/:id/pricing', requireAdmin, (req, res) => {
         return `<tr>
       <td data-label="Product"><strong>${V.esc(p.name)}</strong><div class="muted small">${rule}${tiersText(p.id) ? ' &middot; tiers: ' + V.esc(tiersText(p.id)) : ''}</div></td>
       <td data-label="Standard" class="num">${standard != null ? V.rm(standard) : '<span class="muted">set base price</span>'}</td>
+      <td data-label="Add-on" class="num">${p.fixed_price != null ? '<span class="muted small">fixed price</span>' : `
+        <input name="offset_${p.id}" type="number" step="0.01"
+          value="${custOffsets[p.id] != null ? custOffsets[p.id] : ''}" placeholder="${p.price_offset > 0 ? '+' : ''}${Number(p.price_offset || 0).toFixed(2)}">`}
+      </td>
       <td data-label="Override" class="num">
         <input name="price_${p.id}" type="number" step="0.01" min="0"
           value="${overrides[p.id] != null ? overrides[p.id] : ''}" placeholder="standard">
@@ -3451,8 +3457,9 @@ app.get('/admin/customers/:id/pricing', requireAdmin, (req, res) => {
     .join('');
   const body = `
   <div class="page-head"><div><h1>Pricing: ${V.esc(c.name)}</h1>
-  <p class="muted">${V.esc(c.company)} &middot; Standard = this customer's base price +/- the product offset (or the product's fixed price).
-  Type an override only where this customer should pay something different; blank = standard.</p></div>
+  <p class="muted">${V.esc(c.company)} &middot; Standard = this customer's base price +/- the product's add-on (or the product's fixed price).
+  <strong>Add-on</strong>: change how much this customer pays on top of (or below) their base price for a product; it keeps following their base price.
+  <strong>Override</strong>: a flat price that ignores everything else. Blank = standard.</p></div>
   <a class="btn btn-ghost" href="/admin/customers">&larr; Back</a></div>
   <div class="card">
     <h2>Base Price</h2>
@@ -3465,7 +3472,7 @@ app.get('/admin/customers/:id/pricing', requireAdmin, (req, res) => {
   </div>
   <form method="post" action="/admin/customers/${c.id}/pricing">
     <div class="table-wrap"><table class="table">
-      <thead><tr><th>Product</th><th class="num">Standard Price</th><th class="num">Override (RM)</th><th class="num">Effective Price</th></tr></thead>
+      <thead><tr><th>Product</th><th class="num">Standard Price</th><th class="num">Add-on +/- (RM)</th><th class="num">Override (RM)</th><th class="num">Effective Price</th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>
     <button class="btn btn-primary btn-lg" type="submit">Save Overrides</button>
@@ -3482,8 +3489,17 @@ app.post('/admin/customers/:id/pricing', requireAdmin, (req, res) => {
      ON CONFLICT(customer_id, product_id) DO UPDATE SET price = excluded.price`
   );
   const del = db.prepare('DELETE FROM customer_prices WHERE customer_id = ? AND product_id = ?');
+  const upOff = db.prepare(
+    `INSERT INTO customer_offsets (customer_id, product_id, offset) VALUES (?,?,?)
+     ON CONFLICT(customer_id, product_id) DO UPDATE SET offset = excluded.offset`
+  );
+  const delOff = db.prepare('DELETE FROM customer_offsets WHERE customer_id = ? AND product_id = ?');
   db.transaction(() => {
     for (const p of products) {
+      const rawOff = String(req.body[`offset_${p.id}`] ?? '').trim();
+      const off = parseFloat(rawOff);
+      if (rawOff === '' || isNaN(off) || p.fixed_price != null) delOff.run(c.id, p.id);
+      else upOff.run(c.id, p.id, off);
       const raw = String(req.body[`price_${p.id}`] ?? '').trim();
       if (raw === '') {
         del.run(c.id, p.id);

@@ -455,6 +455,14 @@ function tiersFor(productId) {
     .all(productId);
 }
 
+// Per-customer add-on: this customer's own +/- on their base price for one product.
+db.exec(`CREATE TABLE IF NOT EXISTS customer_offsets (
+  customer_id INTEGER NOT NULL REFERENCES users(id),
+  product_id INTEGER NOT NULL REFERENCES products(id),
+  offset REAL NOT NULL,
+  PRIMARY KEY (customer_id, product_id)
+)`);
+
 // Unit price for a customer at a given quantity:
 // 1. a customer-specific price set by admin always wins (flat, any qty);
 // 2. otherwise a product's fixed price (same for every customer);
@@ -469,6 +477,12 @@ function priceFor(customerId, productId, qty) {
   if (override) return override.price;
   const p = db.prepare('SELECT base_price, price_offset, fixed_price FROM products WHERE id = ?').get(productId);
   if (p.fixed_price != null) return p.fixed_price;
+  const u0 = db.prepare('SELECT base_price FROM users WHERE id = ?').get(customerId);
+  // A customer-specific add-on (+/- on their base price) replaces the product's standard add-on.
+  const custOff = db.prepare('SELECT offset FROM customer_offsets WHERE customer_id = ? AND product_id = ?').get(customerId, productId);
+  if (custOff && u0 && u0.base_price != null && u0.base_price > 0) {
+    return Math.max(0, Math.round((u0.base_price + custOff.offset) * 100) / 100);
+  }
   const q = Math.max(1, qty || 1);
   let tierPrice = null;
   for (const t of tiersFor(productId)) {
