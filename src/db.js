@@ -224,6 +224,16 @@ function ensureColumn(table, column, ddl) {
   if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
 }
 ensureColumn('users', 'address', "address TEXT DEFAULT ''");
+ensureColumn('orders', 'job_details', "job_details TEXT DEFAULT ''");
+// Job-details documents (spreadsheets, PDFs, text ...) attached to an order.
+db.exec(`CREATE TABLE IF NOT EXISTS job_files (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id INTEGER NOT NULL REFERENCES orders(id),
+  stored_name TEXT NOT NULL,
+  original_name TEXT NOT NULL,
+  size INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+)`);
 ensureColumn('products', 'moq', 'moq INTEGER NOT NULL DEFAULT 1');
 ensureColumn('products', 'artwork_spec', "artwork_spec TEXT DEFAULT ''");
 ensureColumn('products', 'template_stored', "template_stored TEXT DEFAULT ''");

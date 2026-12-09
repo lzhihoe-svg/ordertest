@@ -251,6 +251,19 @@ const uploadArtwork = multer({
     cb(new Error('Artwork must be a .zip file (max 500MB).'));
   },
 }).single('artwork');
+// New order form: artwork zip plus an optional job-details file (spreadsheet, PDF, text, image ...).
+const JOB_FILE_BLOCKED = /\.(exe|bat|cmd|com|msi|scr|sh|ps1|vbs|js|jar|html?|svg|php)$/i;
+const uploadOrderFiles = multer({
+  storage,
+  limits: { fileSize: 500 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (file.fieldname === 'artwork') {
+      return /\.zip$/i.test(file.originalname) ? cb(null, true) : cb(new Error('Artwork must be a .zip file (max 500MB).'));
+    }
+    if (JOB_FILE_BLOCKED.test(file.originalname)) return cb(new Error('That file type is not allowed for job details. Use Excel, PDF, Word, text or an image.'));
+    cb(null, true);
+  },
+}).fields([{ name: 'artwork', maxCount: 1 }, { name: 'job_file', maxCount: 1 }]);
 
 const docFilter = (req, file, cb) => {
   if (/\.(pdf|jpe?g|png|webp)$/i.test(file.originalname)) return cb(null, true);
@@ -1132,7 +1145,19 @@ app.get('/orders/new', requireCustomer, (req, res) => {
       </div>
     </div>
     <div class="card">
-      <h2>3. Delivery</h2>
+      <h2>3. Job Details <span class="muted small" style="font-weight:400">(optional)</span></h2>
+      <p class="muted">Send us the job details &mdash; size breakdown, names &amp; numbers, colours and so on. Upload a file (Excel, PDF, Word, text, image ...) <strong>or</strong> simply paste the details in the box.</p>
+      <div class="grid-fields jd-grid">
+        <label>Job details file
+          <input type="file" name="job_file" id="job-file">
+        </label>
+        <label>OR paste the details here
+          <textarea name="job_details" id="job-details" rows="5" maxlength="20000" placeholder="e.g.&#10;S - 10&#10;M - 25&#10;L - 30&#10;XL - 5"></textarea>
+        </label>
+      </div>
+    </div>
+    <div class="card">
+      <h2>4. Delivery</h2>
       <div class="radio-row">
         <label class="check"><input type="radio" name="delivery_method" value="pickup" checked> Self Pickup</label>
         <label class="check"><input type="radio" name="delivery_method" value="courier"> Courier Delivery</label>
@@ -1154,13 +1179,13 @@ app.get('/orders/new', requireCustomer, (req, res) => {
     </div>
     ${credit > 0 ? `
     <div class="card credit-card">
-      <h2>4. Store Credit</h2>
+      <h2>5. Store Credit</h2>
       <label class="check"><input type="checkbox" name="use_credit" value="1" checked>
         Apply my store credit (<strong>${V.rm(credit)}</strong> available) to this order</label>
       <p class="muted small">Credit is applied up to the order total; any remainder stays in your account.</p>
     </div>` : ''}
     <div class="card">
-      <h2>${credit > 0 ? '5' : '4'}. Notes &amp; Promo Code <span class="muted small" style="font-weight:400">(optional)</span></h2>
+      <h2>${credit > 0 ? '6' : '5'}. Notes &amp; Promo Code <span class="muted small" style="font-weight:400">(optional)</span></h2>
       <div class="grid-2 np-grid">
         <label>Order notes
           <textarea name="notes" rows="6" placeholder="Sizes breakdown, colours, delivery instructions..."></textarea>
@@ -1281,9 +1306,13 @@ app.get('/orders/new', requireCustomer, (req, res) => {
   render(req, res, { title: 'New Order', user: req.user, body, active: 'new' });
 });
 
-app.post('/orders', requireCustomer, runUpload(uploadArtwork), (req, res) => {
+app.post('/orders', requireCustomer, runUpload(uploadOrderFiles), (req, res) => {
+  const jobFile = req.files && req.files.job_file ? req.files.job_file[0] : null;
+  req.file = req.files && req.files.artwork ? req.files.artwork[0] : null;
+  const jobDetails = String(req.body.job_details || '').trim().slice(0, 20000);
   const fail = (msg) => {
     if (req.file) fs.unlink(req.file.path, () => {});
+    if (jobFile) fs.unlink(jobFile.path, () => {});
     flash(req, 'error', msg);
     return res.redirect('/orders/new');
   };
@@ -1387,6 +1416,12 @@ app.post('/orders', requireCustomer, runUpload(uploadArtwork), (req, res) => {
         id, 'artwork', req.file.filename, req.file.originalname, req.file.size
       );
     }
+    if (jobFile) {
+      db.prepare('INSERT INTO job_files (order_id, stored_name, original_name, size) VALUES (?,?,?,?)').run(
+        id, jobFile.filename, jobFile.originalname, jobFile.size
+      );
+    }
+    if (jobDetails) db.prepare('UPDATE orders SET job_details = ? WHERE id = ?').run(jobDetails, id);
     if (creditApplied > 0) {
       db.prepare('INSERT INTO credits (customer_id, amount, order_id, note) VALUES (?,?,?,?)').run(
         req.user.id, -creditApplied, id, `Credit applied to ORD-${invNum}`
@@ -1436,6 +1471,12 @@ function artworkCard(order, { isAdmin }) {
   // Artwork is locked once provided. It can only be replaced when our team sends the order back for revision.
   const hasArt = artwork.length > 0 || !!order.wetransfer_link;
   const canEdit = !isAdmin && (order.status === 'needs_revision' || (PRE_CONFIRM.includes(order.status) && !hasArt));
+  const jobFiles = db.prepare('SELECT * FROM job_files WHERE order_id = ? ORDER BY id').all(order.id);
+  const jobBlock = jobFiles.length || order.job_details ? `
+    <hr class="divider">
+    <h2>Job Details</h2>
+    ${jobFiles.length ? `<ul class="file-list">${jobFiles.map((f) => `<li><a href="/job-files/${f.id}">${V.esc(f.original_name)}</a> <span class="muted small">${(f.size / 1024).toFixed(1)} KB</span></li>`).join('')}</ul>` : ''}
+    ${order.job_details ? `<pre class="job-details">${V.esc(order.job_details)}</pre>` : ''}` : '';
   return `
   <div class="card">
     <h2>Artwork</h2>
@@ -1460,6 +1501,7 @@ function artworkCard(order, { isAdmin }) {
         <button class="btn btn-outline" type="submit">Save Link</button>
       </form>
     </details>` : ''}
+    ${jobBlock}
   </div>`;
 }
 
@@ -2317,6 +2359,15 @@ app.get(['/orders/:id/invoice', '/admin/orders/:id/invoice'], (req, res) => {
 });
 
 // ---------- file download (owner or admin) ----------
+
+app.get('/job-files/:id', (req, res) => {
+  const user = currentUser(req);
+  if (!user) return res.redirect('/login');
+  const f = db.prepare('SELECT * FROM job_files WHERE id = ?').get(req.params.id);
+  const owner = f ? getOrder(f.order_id) : null;
+  if (!f || !owner || (user.role !== 'admin' && owner.customer_id !== user.id)) return res.status(404).send('File not found');
+  res.download(path.join(UPLOAD_DIR, f.stored_name), f.original_name);
+});
 
 app.get('/files/:id', (req, res) => {
   const user = currentUser(req);

@@ -833,3 +833,8 @@ label > .lbl { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap
 .attn-list { gap: 0.4rem; }
 :has(> .attn-status) > a { flex: 0 0 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
 :has(> .attn-status) > .action-note { font-size: 0.78rem; flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* job details: pasted text keeps its line breaks */
+.job-details { white-space: pre-wrap; word-break: break-word; font: inherit; font-size: 0.9rem; background: var(--hover); border: 1px solid var(--border);
+  border-radius: 10px; padding: 0.7rem 0.85rem; margin: 0.5rem 0 0; max-height: 320px; overflow: auto; }
+.jd-grid { align-items: start; }
