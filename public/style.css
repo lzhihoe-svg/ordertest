@@ -819,3 +819,7 @@ label > .lbl { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap
 
 /* stacked (phone) tables: the 3-line payment cell stays inside the card */
 @media (max-width: 680px) { .table td.pay-cell { display: block; min-width: 0; } .pay-cell > div { width: 100%; box-sizing: border-box; } }
+
+/* payment status shown on "Needs Your Attention" items */
+.badge-unpaid { background: #fde8e6; color: #b42318; border: 1px solid #f7c1bb; }
+.attn-status { margin-top: 0.35rem; }
