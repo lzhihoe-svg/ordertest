@@ -733,7 +733,7 @@ tr.inactive, .product-row.inactive { opacity: 0.55; }
   .table-compact .action-note { max-width: 170px; }
 }
 
-/* ---------- date picker with blacked-out days ---------- */
+/* ---------- date picker with greyed-out days ---------- */
 .dp-field { display: flex; flex-direction: column; gap: 0.35rem; font-weight: 600; font-size: 0.9rem; }
 .dp { position: relative; max-width: 320px; }
 .dp-btn { width: 100%; text-align: left; font: inherit; font-weight: 600; padding: 0.6rem 0.8rem; background: #fff; cursor: pointer;
@@ -797,8 +797,13 @@ label > .lbl { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap
 .pager { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; margin-top: 0.8rem; }
 .btn.is-disabled { opacity: 0.4; pointer-events: none; }
 /* calendar opens inside the page flow so a card can never clip it */
-.dp .dp-pop, .dp-pop { position: static !important; margin-top: 6px; box-shadow: none !important; width: 100%; max-width: 304px; }
-.card:has(.dp) { overflow: visible !important; height: auto !important; }
+.dp .dp-pop, .dp-pop { position: absolute !important; z-index: 60; top: calc(100% + 6px); left: 0; width: 304px; max-width: calc(100vw - 2.5rem); margin-top: 0; box-shadow: 0 12px 32px rgba(0,0,0,0.16) !important; }
+/* the card holding an open calendar is lifted above the cards after it, so the calendar floats over them */
+.card:has(.dp-pop:not([hidden])) { position: relative; z-index: 50; overflow: visible !important; }
+/* unavailable days: light grey with a cross */
+.dp-day:disabled { background-color: #eceeea; color: #a9aea3; cursor: not-allowed; text-decoration: none;
+  background-image: linear-gradient(to top right, transparent calc(50% - 0.8px), #c3c8bc calc(50% - 0.8px), #c3c8bc calc(50% + 0.8px), transparent calc(50% + 0.8px)),
+    linear-gradient(to bottom right, transparent calc(50% - 0.8px), #c3c8bc calc(50% - 0.8px), #c3c8bc calc(50% + 0.8px), transparent calc(50% + 0.8px)); }
 
 .doc-logo { height: 46px; width: auto; display: block; }
 
