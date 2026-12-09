@@ -838,3 +838,11 @@ label > .lbl { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap
 .job-details { white-space: pre-wrap; word-break: break-word; font: inherit; font-size: 0.9rem; background: var(--hover); border: 1px solid var(--border);
   border-radius: 10px; padding: 0.7rem 0.85rem; margin: 0.5rem 0 0; max-height: 320px; overflow: auto; }
 .jd-grid { align-items: start; }
+
+/* admin: the top bar lines up with the wide page, and the summary tiles stay tidy */
+body:has(.container-wide) .topbar-inner { max-width: 1440px; }
+.stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.7rem; }
+.stat-card { display: flex; flex-direction: column; justify-content: center; gap: 0.25rem; padding: 0.8rem 0.9rem; min-width: 0; }
+.stat-card .stat-link { display: flex; flex-direction: column; gap: 0.25rem; text-decoration: none; }
+.stat-num { display: block; white-space: nowrap; font-size: clamp(1rem, 1.4vw, 1.15rem); line-height: 1.2; }
+.stat-label { display: block; font-size: 0.66rem; letter-spacing: 0.04em; line-height: 1.35; }

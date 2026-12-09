@@ -2437,7 +2437,7 @@ app.get('/admin', requireAdmin, (req, res) => {
   const sales = db.prepare("SELECT COALESCE(SUM(total),0) AS s FROM orders WHERE status != 'cancelled'").get().s;
   const active = db.prepare("SELECT * FROM orders WHERE status != 'cancelled'").all();
   const unpaidTotal = round2(active.reduce((n, o) => n + Math.max(round2(o.total - paidFor(o)), 0), 0));
-  const partialCount = active.filter((o) => { const p = paidFor(o); return p > 0.005 && o.total - p > 0.005; }).length;
+  const partialCount = active.filter((o) => { const p = paidFor(o); return (p > 0.005 && o.total - p > 0.005) || isPartial(o); }).length;
   const unverified = (counts.paid || 0) + (counts.needs_revision || 0);
   const pendingPayCount = db.prepare("SELECT COUNT(*) AS n FROM payments WHERE status = 'pending'").get().n;
   const toResolve = db
