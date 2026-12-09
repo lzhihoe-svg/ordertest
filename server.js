@@ -794,9 +794,9 @@ app.get('/', requireCustomer, (req, res) => {
       const st = payState(o);
       balanceDue = round2(balanceDue + st.balance);
       if (o.status === 'submitted') {
-        attention.push({ o, badge: '<span class="badge badge-unpaid">Unpaid</span>', cta: 'Pay Now' });
+        attention.push({ o, badge: '<span class="badge badge-unpaid">Unpaid</span>', note: 'Payment needed — pay 50% or 100% within 3 hours of submission', cta: 'Pay Now' });
       } else if (st.outstanding > 0) {
-        attention.push({ o, badge: st.paid + st.pending > 0.005 ? '<span class="badge badge-partial">Partially Paid</span>' : '<span class="badge badge-unpaid">Unpaid</span>', cta: 'Pay Balance' });
+        attention.push({ o, badge: st.paid + st.pending > 0.005 ? '<span class="badge badge-partial">Partially Paid</span>' : '<span class="badge badge-unpaid">Unpaid</span>', note: `Balance due ${V.rm(st.outstanding)} — pay before delivery`, cta: 'Pay Balance' });
       }
     }
     if (o.status === 'needs_revision') attention.push({ o, note: 'Revision requested — fix and resubmit', cta: 'Fix & Resubmit' });
@@ -852,7 +852,7 @@ app.get('/', requireCustomer, (req, res) => {
       <h2>Needs Your Attention</h2>
       ${attention.length ? `<ul class="attn-list">${attention.map(({ o, note, badge, cta }) => `
         <li><div class="attn-text"><a href="/orders/${o.id}"><strong>${V.esc(o.order_no)}</strong> &middot; ${V.esc(o.job_name)}</a>
-        ${badge ? `<div class="attn-status">${badge}</div>` : `<div class="action-note">&#9888; ${V.esc(note)}</div>`}</div>
+        ${badge ? `<div class="attn-status">${badge}</div>` : ''}<div class="action-note">&#9888; ${V.esc(note)}</div></div>
         <a class="btn btn-sm btn-primary" href="/orders/${o.id}">${V.esc(cta)}</a></li>`).join('')}</ul>`
         : '<p class="muted">Nothing pending — you are all caught up.</p>'}
     </div>
