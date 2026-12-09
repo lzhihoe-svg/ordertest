@@ -2619,8 +2619,8 @@ app.get('/admin/orders/:id', requireAdmin, (req, res) => {
               <select name="status" required>
                 ${MANUAL_STATUSES.map((st) => `<option value="${st}" ${st === order.status ? 'selected' : ''}>${V.esc(V.STATUS[st].label)}</option>`).join('')}
               </select></label>
-            <label><span class="lbl">Reason <span class="req-chip">Required</span></span>
-              <input name="reason" required maxlength="200" placeholder="e.g. marked complete by mistake"></label>
+            <label>Reason <span class="muted small">(optional)</span>
+              <input name="reason" maxlength="200" placeholder="e.g. marked complete by mistake"></label>
             <button class="btn btn-primary" type="submit">Update Status</button>
           </form>
           <p class="muted small">Sets the status directly, skipping the usual checks. The change is recorded in the order history and the customer sees the new status.</p>
@@ -2810,14 +2810,13 @@ app.post('/admin/orders/:id/set-status', requireAdmin, (req, res) => {
   if (order.status === 'cancelled') { flash(req, 'error', 'A cancelled order cannot be reopened here.'); return back(); }
   if (!MANUAL_STATUSES.includes(to)) { flash(req, 'error', 'Choose a valid status.'); return back(); }
   if (to === order.status) { flash(req, 'error', 'The order already has that status.'); return back(); }
-  if (!reason) { flash(req, 'error', 'Give a reason for the status change.'); return back(); }
   // Stage dates: fill the ones now reached, clear the ones no longer reached.
   const idx = MANUAL_STATUSES.indexOf(to);
   const stamp = (col, at) => (idx >= at ? `${col} = COALESCE(${col}, datetime('now'))` : `${col} = NULL`);
   db.prepare(`UPDATE orders SET status = ?, ${stamp('paid_at', 1)}, ${stamp('confirmed_at', 2)}, ${stamp('completed_at', 3)}, ${stamp('delivered_at', 4)} WHERE id = ?`)
     .run(to, order.id);
   touchOrder(order.id);
-  logEvent(order.id, req.user, 'status_changed', `${V.STATUS[order.status].label} → ${V.STATUS[to].label} — ${reason}`);
+  logEvent(order.id, req.user, 'status_changed', `${V.STATUS[order.status].label} → ${V.STATUS[to].label}${reason ? ` — ${reason}` : ''}`);
   flash(req, 'success', `Order ${order.order_no} is now "${V.STATUS[to].label}".`);
   back();
 });
