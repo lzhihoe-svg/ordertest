@@ -380,7 +380,7 @@ function historySection(order) {
     quote_deleted: 'Quotation deleted',
     payment_recorded: 'Payment recorded', payment_verified: 'Payment verified',
     payment_rejected: 'Payment rejected', refund_resolved: 'Payment resolution',
-    delivery_proof: 'Delivery proof uploaded',
+    delivery_proof: 'Delivery proof uploaded', status_changed: 'Status updated by admin',
   };
   return `
   <div class="card">
@@ -2508,7 +2508,9 @@ app.get('/admin/export.csv', requireAdmin, (req, res) => {
 app.get('/admin/orders/:id', requireAdmin, (req, res) => {
   const order = getOrder(req.params.id);
   if (!order) return res.status(404).send('Order not found');
-  const allChecked = order.chk_artwork && order.chk_product && order.chk_payment;
+  // Payment is verified in the Payments section; it counts here automatically once the 50% deposit is verified.
+  const payOk = paidFor(order) + 0.005 >= depositFor(order);
+  const allChecked = order.chk_artwork && order.chk_product && payOk;
   const paid = paidFor(order);
   const balance = round2(order.total - paid);
   const deposit = depositFor(order);
@@ -2522,7 +2524,7 @@ app.get('/admin/orders/:id', requireAdmin, (req, res) => {
       </label>
       <button class="btn btn-primary btn-lg" type="submit" name="action" value="confirm" ${allChecked ? '' : 'disabled'}>
       Confirm Payment &amp; Order</button>
-      ${allChecked ? '' : '<p class="muted small">Complete all three verification checks (and save) to enable confirmation. The payment check needs at least the 50% deposit verified.</p>'}
+      ${allChecked ? '' : '<p class="muted small">To enable confirmation: tick and save both checks, and verify at least the 50% deposit in the Payments section.</p>'}
       ${allChecked && balance > 0.005 ? `<p class="muted small">Confirming on a deposit: the balance of <strong>${V.rm(balance)}</strong> stays due and must be paid before delivery.</p>` : ''}`;
   } else if (order.status === 'needs_revision') {
     actionBtn = `<p class="muted">Waiting for the customer to fix the issue and resubmit. Reason sent: <strong>${V.esc(order.revision_reason)}</strong></p>`;
@@ -2545,41 +2547,62 @@ app.get('/admin/orders/:id', requireAdmin, (req, res) => {
   const verifySection = order.status === 'cancelled' ? '' : `
   <div class="card verify-card">
     <h2>Admin Verification</h2>
-    <form method="post" action="/admin/orders/${order.id}/checks" class="stack">
-      <label class="check"><input type="checkbox" name="chk_artwork" ${order.chk_artwork ? 'checked' : ''}>
-        Artwork checked and correct</label>
-      <label class="check"><input type="checkbox" name="chk_product" ${order.chk_product ? 'checked' : ''}>
-        Product &amp; quantity checked and correct</label>
-      <label class="check"><input type="checkbox" name="chk_payment" ${order.chk_payment ? 'checked' : ''}>
-        Payment received and verified
-        ${paid + 0.005 < deposit ? `<span class="req-chip">needs at least the 50% deposit (${V.rm(deposit)}) verified &mdash; currently ${V.rm(paid)}</span>`
-          : balance > 0.005 ? `<span class="muted small">(deposit verified: ${V.rm(paid)} of ${V.rm(order.total)} &mdash; balance ${V.rm(balance)} due before delivery)</span>` : ''}</label>
-      <button class="btn btn-outline" type="submit">Save Verification</button>
-    </form>
-    ${PRE_CONFIRM.includes(order.status) ? `
-    <hr class="divider">
-    <h3 class="sub-h">Found a problem? Send it back instead of cancelling</h3>
-    <form method="post" action="/admin/orders/${order.id}/request-revision" class="stack">
-      <label><span class="lbl">What must the customer fix? <span class="req-chip">Required</span></span>
-        <input name="reason" required maxlength="300" placeholder="e.g. artwork is low resolution — please re-upload at 300dpi">
-      </label>
-      <button class="btn btn-outline" type="submit">Request Revision from Customer</button>
-    </form>` : ''}
-    <hr class="divider">
-    <form method="post" action="/admin/orders/${order.id}/status" class="stack">
-      ${actionBtn}
-    </form>
-    ${['submitted', 'paid', 'needs_revision', 'confirmed'].includes(order.status) ? `
-    <hr class="divider">
-    <details>
-      <summary class="muted">Cancel this order (admin)</summary>
-      <form method="post" action="/admin/orders/${order.id}/cancel" class="stack" style="margin-top:0.75rem"
-        onsubmit="return confirm('Cancel this order? This cannot be undone.')">
-        <label>Reason <input name="reason" required maxlength="300" placeholder="Reason shown to the customer"></label>
-        <button class="btn btn-danger" type="submit">Cancel Order</button>
-      </form>
-      <p class="muted small">If the customer has verified payments, you will be asked to refund or convert them to store credit after cancelling.</p>
-    </details>` : ''}
+    <div class="verify-grid">
+      <div class="verify-col">
+        <h3 class="sub-h">1. Checks</h3>
+        <form method="post" action="/admin/orders/${order.id}/checks" class="stack">
+          <label class="check"><input type="checkbox" name="chk_artwork" ${order.chk_artwork ? 'checked' : ''}>
+            Artwork checked and correct</label>
+          <label class="check"><input type="checkbox" name="chk_product" ${order.chk_product ? 'checked' : ''}>
+            Product &amp; quantity checked and correct</label>
+          <p class="verify-pay ${payOk ? 'ok' : 'wait'}">${payOk
+            ? `&#10003; Payment verified: ${V.rm(paid)} of ${V.rm(order.total)}${balance > 0.005 ? ` &mdash; balance ${V.rm(balance)} due before delivery` : ''}`
+            : `&#9888; Payment not verified yet: needs at least the 50% deposit (${V.rm(deposit)}), currently ${V.rm(paid)}. Verify it in the Payments section above.`}</p>
+          <button class="btn btn-outline" type="submit">Save Checks</button>
+        </form>
+        ${PRE_CONFIRM.includes(order.status) ? `
+        <hr class="divider">
+        <h3 class="sub-h">Found a problem? Send it back instead of cancelling</h3>
+        <form method="post" action="/admin/orders/${order.id}/request-revision" class="stack">
+          <label><span class="lbl">What must the customer fix? <span class="req-chip">Required</span></span>
+            <input name="reason" required maxlength="300" placeholder="e.g. artwork is low resolution — please re-upload at 300dpi">
+          </label>
+          <button class="btn btn-outline" type="submit">Request Revision from Customer</button>
+        </form>` : ''}
+      </div>
+      <div class="verify-col">
+        <h3 class="sub-h">2. Next Step</h3>
+        <form method="post" action="/admin/orders/${order.id}/status" class="stack">
+          ${actionBtn}
+        </form>
+        <hr class="divider">
+        <details class="status-override">
+          <summary class="btn btn-outline btn-sm">Update Order Status</summary>
+          <form method="post" action="/admin/orders/${order.id}/set-status" class="stack" style="margin-top:0.75rem"
+            onsubmit="return confirm('Change the status of this order?')">
+            <label>New status
+              <select name="status" required>
+                ${MANUAL_STATUSES.map((st) => `<option value="${st}" ${st === order.status ? 'selected' : ''}>${V.esc(V.STATUS[st].label)}</option>`).join('')}
+              </select></label>
+            <label><span class="lbl">Reason <span class="req-chip">Required</span></span>
+              <input name="reason" required maxlength="200" placeholder="e.g. marked complete by mistake"></label>
+            <button class="btn btn-primary" type="submit">Update Status</button>
+          </form>
+          <p class="muted small">Sets the status directly, skipping the usual checks. The change is recorded in the order history and the customer sees the new status.</p>
+        </details>
+        ${['submitted', 'paid', 'needs_revision', 'confirmed'].includes(order.status) ? `
+        <hr class="divider">
+        <details>
+          <summary class="muted">Cancel this order (admin)</summary>
+          <form method="post" action="/admin/orders/${order.id}/cancel" class="stack" style="margin-top:0.75rem"
+            onsubmit="return confirm('Cancel this order? This cannot be undone.')">
+            <label>Reason <input name="reason" required maxlength="300" placeholder="Reason shown to the customer"></label>
+            <button class="btn btn-danger" type="submit">Cancel Order</button>
+          </form>
+          <p class="muted small">If the customer has verified payments, you will be asked to refund or convert them to store credit after cancelling.</p>
+        </details>` : ''}
+      </div>
+    </div>
   </div>`;
 
   const deliveryProof = ['completed', 'delivered'].includes(order.status) ? `
@@ -2607,7 +2630,7 @@ app.get('/admin/orders/:id', requireAdmin, (req, res) => {
   </div>
   ${refundBanner(order, { isAdmin: true })}
   ${order.status === 'submitted' ? '<div class="flash">Waiting for the customer to pay (50% deposit or 100%). The order moves to <strong>Order Paid</strong> as soon as they submit a payment, and is cancelled automatically if nothing is received within 3 hours.</div>' : ''}
-  ${order.status === 'paid' ? '<div class="flash">The customer has paid. Verify the payment below, tick the three checks, then <strong>Confirm Payment &amp; Order</strong>.</div>' : ''}
+  ${order.status === 'paid' ? '<div class="flash">The customer has paid. Verify the payment below, tick the two checks, then <strong>Confirm Payment &amp; Order</strong>.</div>' : ''}
   <div class="card"><h2>Order Status</h2>${V.timeline(order)}</div>
   ${historySection(order)}
   <div class="grid-2">
@@ -2626,17 +2649,12 @@ app.get('/admin/orders/:id', requireAdmin, (req, res) => {
 app.post('/admin/orders/:id/checks', requireAdmin, (req, res) => {
   const order = getOrder(req.params.id);
   if (!order) return res.status(404).send('Order not found');
-  // Rule: "payment received" can only be ticked once verified payments (plus credit)
-  // cover the full order total.
+  // The payment check is no longer ticked by hand: it follows the verified payments.
   const paid = paidFor(order);
-  if (req.body.chk_payment && paid + 0.005 < depositFor(order)) {
-    flash(req, 'error', `Cannot mark payment as received: verified payments are ${V.rm(paid)} but at least the 50% deposit of ${V.rm(depositFor(order))} is required. Verify the customer's payment first (Payments section).`);
-    return res.redirect(`/admin/orders/${order.id}`);
-  }
   db.prepare('UPDATE orders SET chk_artwork = ?, chk_product = ?, chk_payment = ? WHERE id = ?').run(
     req.body.chk_artwork ? 1 : 0,
     req.body.chk_product ? 1 : 0,
-    req.body.chk_payment ? 1 : 0,
+    paid + 0.005 >= depositFor(order) ? 1 : 0,
     order.id
   );
   touchOrder(order.id);
@@ -2782,13 +2800,36 @@ app.post('/admin/orders/:id/delivery-proof', requireAdmin, runUpload(uploadDeliv
   res.redirect(`/admin/orders/${order.id}`);
 });
 
+// Manual status override for admins: sets the stage directly and records who did it and why.
+const MANUAL_STATUSES = ['submitted', 'paid', 'confirmed', 'completed', 'delivered'];
+app.post('/admin/orders/:id/set-status', requireAdmin, (req, res) => {
+  const order = getOrder(req.params.id);
+  if (!order) return res.status(404).send('Order not found');
+  const back = () => res.redirect(`/admin/orders/${order.id}`);
+  const to = String(req.body.status || '');
+  const reason = String(req.body.reason || '').trim().slice(0, 200);
+  if (order.status === 'cancelled') { flash(req, 'error', 'A cancelled order cannot be reopened here.'); return back(); }
+  if (!MANUAL_STATUSES.includes(to)) { flash(req, 'error', 'Choose a valid status.'); return back(); }
+  if (to === order.status) { flash(req, 'error', 'The order already has that status.'); return back(); }
+  if (!reason) { flash(req, 'error', 'Give a reason for the status change.'); return back(); }
+  // Stage dates: fill the ones now reached, clear the ones no longer reached.
+  const idx = MANUAL_STATUSES.indexOf(to);
+  const stamp = (col, at) => (idx >= at ? `${col} = COALESCE(${col}, datetime('now'))` : `${col} = NULL`);
+  db.prepare(`UPDATE orders SET status = ?, ${stamp('paid_at', 1)}, ${stamp('confirmed_at', 2)}, ${stamp('completed_at', 3)}, ${stamp('delivered_at', 4)} WHERE id = ?`)
+    .run(to, order.id);
+  touchOrder(order.id);
+  logEvent(order.id, req.user, 'status_changed', `${V.STATUS[order.status].label} → ${V.STATUS[to].label} — ${reason}`);
+  flash(req, 'success', `Order ${order.order_no} is now "${V.STATUS[to].label}".`);
+  back();
+});
+
 app.post('/admin/orders/:id/status', requireAdmin, (req, res) => {
   const order = getOrder(req.params.id);
   if (!order) return res.status(404).send('Order not found');
   const action = req.body.action;
   if (action === 'confirm' && PRE_CONFIRM.includes(order.status)) {
-    if (!(order.chk_artwork && order.chk_product && order.chk_payment)) {
-      flash(req, 'error', 'All three verification checks must be completed before confirming.');
+    if (!(order.chk_artwork && order.chk_product && paidFor(order) + 0.005 >= depositFor(order))) {
+      flash(req, 'error', 'Tick and save both checks, and verify at least the 50% deposit, before confirming.');
       return res.redirect(`/admin/orders/${order.id}`);
     }
     // Rule: re-verify the deposit at confirmation time (a payment may have been rejected since).
