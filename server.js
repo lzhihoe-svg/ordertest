@@ -865,7 +865,7 @@ app.get('/', requireCustomer, (req, res) => {
       <h2>Needs Your Attention</h2>
       ${attention.length ? `<ul class="attn-list">${attention.map(({ o, note, badge, cta }) => `
         <li><div class="attn-text"><a href="/orders/${o.id}"><strong>${V.esc(o.order_no)}</strong> &middot; ${V.esc(o.job_name)}</a>
-        ${badge ? `<div class="attn-status">${badge}</div>` : ''}<div class="action-note">&#9888; ${V.esc(note)}</div></div>
+        ${badge ? `<div class="attn-status st-line">${badge}<span class="action-note">&#9888; ${V.esc(note)}</span></div>` : `<div class="action-note">&#9888; ${V.esc(note)}</div>`}</div>
         <a class="btn btn-sm btn-primary" href="/orders/${o.id}">${V.esc(cta)}</a></li>`).join('')}</ul>`
         : '<p class="muted">Nothing pending — you are all caught up.</p>'}
     </div>

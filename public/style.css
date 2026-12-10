@@ -901,3 +901,8 @@ body:not(:has(.container-wide)) .topbar-inner { max-width: max(1100px, 75vw); }
   .table-compact .pay-cell { min-width: 150px !important; }
   .table-compact thead th { white-space: normal; }
 }
+
+/* a status badge and its note always sit side by side */
+.st-line { display: inline-flex !important; flex-wrap: nowrap !important; align-items: center; gap: 0.45rem; white-space: nowrap; max-width: 100%; }
+.st-line > .action-note { display: inline !important; margin: 0 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.attn-text > .st-line { grid-column: 1 / -1; }

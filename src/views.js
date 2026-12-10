@@ -246,7 +246,7 @@ ${orders.map((o) => `<tr>
   ${adminView ? `<td data-label="Customer">${esc(o.customer_name)}</td>` : ''}
   <td data-label="Qty" class="num">${o.total_qty != null ? Number(o.total_qty).toLocaleString('en-MY') : '-'}</td>
   <td data-label="Date Submitted">${esc(fmtDay(o.created_at))}</td>
-  <td data-label="Status" class="col-status">${statusBadge(o.status, o.partial)}${o.action_note ? `<div class="action-note">&#9888; ${esc(o.action_note)}</div>` : ''}</td>
+  <td data-label="Status" class="col-status"><span class="st-line">${statusBadge(o.status, o.partial)}${o.action_note ? `<span class="action-note">&#9888; ${esc(o.action_note)}</span>` : ''}</span></td>
   <td data-label="Last Update">${esc(fmtDay(o.updated_at || o.created_at))}</td>
   ${payments ? `<td data-label="Payment" class="pay-cell">${o.pay
     ? `<div><span>Balance</span><strong class="${o.pay.balance > 0 ? 'pay-due' : 'pay-ok'}">${rm(o.pay.balance)}</strong></div>
