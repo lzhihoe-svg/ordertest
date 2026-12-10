@@ -867,3 +867,10 @@ body:has(.container-wide) .topbar-inner { max-width: 1440px; }
 .head-actions .status-override > p { display: none; }
 /* lift the page header above the cards below while the status panel is open, so the panel floats over them */
 .page-head:has(.status-override[open]), .container > *:has(.status-override[open]) { position: relative; z-index: 60; }
+
+/* customer pages: 75% of the screen width on large screens (never narrower than before) */
+.container:not(.container-wide) { max-width: max(1100px, 75vw); }
+body:not(:has(.container-wide)) .topbar-inner { max-width: max(1100px, 75vw); }
+/* phones: grid columns and the statement month picker never push past the screen edge */
+.grid-2 > * { min-width: 0; }
+.card-head-row .inline-form { flex-wrap: wrap; max-width: 100%; }
