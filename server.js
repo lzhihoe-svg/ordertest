@@ -934,11 +934,11 @@ app.get('/orders', requireCustomer, (req, res) => {
   const sel = FILTERS.some(([k]) => k === req.query.status) ? req.query.status : 'all';
   const orders = sel === 'all' ? all : all.filter((o) => o.status === sel);
   for (const o of orders) {
-    if (o.status === 'needs_revision') o.action_note = 'Action needed: revise and resubmit';
-    else if (o.status === 'submitted') o.action_note = 'Payment needed: 50% or 100%';
+    if (o.status === 'needs_revision') o.action_note = 'Revise & resubmit';
+    else if (o.status === 'submitted') o.action_note = 'Payment needed';
     else if (['confirmed', 'completed'].includes(o.status)) {
       const st = payState(o);
-      if (st.outstanding > 0) o.action_note = `Balance due: ${V.rm(st.outstanding)}`;
+      if (st.outstanding > 0) o.action_note = `Balance due ${V.rm(st.outstanding)}`;
     }
   }
   const chips = FILTERS.map(([k, label]) => {
@@ -2443,12 +2443,12 @@ app.get('/admin', requireAdmin, (req, res) => {
     .all();
   const pendingByOrder = Object.fromEntries(pendingPayments.map((p) => [p.order_id, p.n]));
   for (const o of orders) {
-    if (pendingByOrder[o.id]) o.action_note = `${pendingByOrder[o.id]} payment(s) to verify`;
+    if (pendingByOrder[o.id]) o.action_note = `${pendingByOrder[o.id]} to verify`;
     else if (o.status === 'cancelled' && o.refund_status === '' && paidFor(o) > 0) o.action_note = 'Payment to resolve';
-    else if (o.status === 'paid') o.action_note = 'Ready to check & confirm';
-    else if (o.status === 'submitted') o.action_note = 'Waiting for customer payment';
+    else if (o.status === 'paid') o.action_note = 'Check & confirm';
+    else if (o.status === 'submitted') o.action_note = 'Awaiting payment';
     else if (['confirmed', 'completed'].includes(o.status) && round2(o.total - paidFor(o)) > 0) {
-      o.action_note = `Balance ${V.rm(round2(o.total - paidFor(o)))} due before delivery`;
+      o.action_note = `Balance due ${V.rm(round2(o.total - paidFor(o)))}`;
     }
   }
 

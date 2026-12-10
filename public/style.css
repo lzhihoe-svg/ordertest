@@ -887,3 +887,17 @@ body:not(:has(.container-wide)) .topbar-inner { max-width: max(1100px, 75vw); }
   .table-compact .badge { white-space: normal; }
 }
 @media (min-width: 681px) and (max-width: 1199px) { .inv-table .q-actions { flex-direction: column; align-items: stretch; } }
+/* status column: badge and its note on one row */
+.col-status { white-space: nowrap; }
+.table .col-status .action-note, .col-status .action-note { display: inline-block; vertical-align: middle; margin: 0 0 0 0.4rem; max-width: none; white-space: nowrap; }
+/* Needs Your Attention: badge and note always share one row */
+.attn-text:has(> .attn-status) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 0.6rem; }
+.attn-text:has(> .attn-status) > a { grid-column: 1 / -1; }
+.table td.col-status { white-space: nowrap; }
+.table td.col-status > .badge { display: inline-flex; vertical-align: middle; }
+.table .col-status .action-note { font-size: 0.7rem; }
+@media (min-width: 900px) and (max-width: 1499px) {
+  .table-compact .col-job { min-width: 110px !important; }
+  .table-compact .pay-cell { min-width: 150px !important; }
+  .table-compact thead th { white-space: normal; }
+}
