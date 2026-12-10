@@ -874,3 +874,16 @@ body:not(:has(.container-wide)) .topbar-inner { max-width: max(1100px, 75vw); }
 /* phones: grid columns and the statement month picker never push past the screen edge */
 .grid-2 > * { min-width: 0; }
 .card-head-row .inline-form { flex-wrap: wrap; max-width: 100%; }
+
+/* bigger text on wider screens, to suit the wider pages (rem sizes scale with html, the rest with body) */
+@media (min-width: 900px) { html { font-size: 16.5px; } body { font-size: 15.5px; } }
+@media (min-width: 1500px) { html { font-size: 18px; } body { font-size: 17px; } }
+/* tables keep fitting their card as the text grows */
+@media (min-width: 900px) and (max-width: 1499px) { .table-compact { font-size: 0.94em; } .table-compact th, .table-compact td { padding-left: 0.5rem; padding-right: 0.5rem; } }
+@media (min-width: 681px) and (max-width: 1199px) {
+  .table-compact .pay-cell { min-width: 140px; }
+  .table-compact .col-job { min-width: 0; }
+  .table-compact .q-actions { flex-wrap: wrap; }
+  .table-compact .badge { white-space: normal; }
+}
+@media (min-width: 681px) and (max-width: 1199px) { .inv-table .q-actions { flex-direction: column; align-items: stretch; } }

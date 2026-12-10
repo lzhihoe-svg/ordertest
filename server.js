@@ -978,7 +978,7 @@ app.get('/invoices', requireCustomer, (req, res) => {
     <div><h1>My Invoices</h1>
     <p class="muted">Every invoice in one place for your own accounting — click Download Invoice to save the PDF instantly.</p></div>
   </div>
-  ${orders.length ? `<div class="table-wrap"><table class="table">
+  ${orders.length ? `<div class="table-wrap"><table class="table table-compact inv-table">
     <thead><tr><th>Invoice #</th><th>Order #</th><th>Order Date</th><th class="num">Total</th><th>Status</th><th></th></tr></thead>
     <tbody>${rows}</tbody>
   </table></div>` : '<div class="empty">No invoices yet. Invoices are generated automatically when you place an order.</div>'}`;
