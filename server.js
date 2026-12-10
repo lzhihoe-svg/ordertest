@@ -1987,6 +1987,12 @@ app.get('/quotes/:id', requireCustomer, (req, res) => {
       <label>WeTransfer link
         <input type="url" name="wetransfer_link" placeholder="https://we.tl/...">
       </label>
+      <h3 class="sub-h" style="margin-bottom:0">Job Details <span class="muted small" style="font-weight:400">(optional)</span></h3>
+      <p class="muted small" style="margin:0">Size breakdown, names &amp; numbers, colours and so on. Upload a file (Excel, PDF, Word, text, image ...) <strong>or</strong> paste the details.</p>
+      <div class="grid-fields jd-grid">
+        <label>Job details file<input type="file" name="job_file"></label>
+        <label>OR paste the details here<textarea name="job_details" rows="4" maxlength="20000" placeholder="e.g.&#10;S - 10&#10;M - 25"></textarea></label>
+      </div>
       <div class="radio-row">
         <label class="check"><input type="radio" name="delivery_method" value="pickup" checked> Self Pickup</label>
         <label class="check"><input type="radio" name="delivery_method" value="courier"> Courier Delivery</label>
@@ -2104,14 +2110,23 @@ app.get(['/quotes/:id/doc', '/admin/quotes/:id/doc'], (req, res) => {
 });
 
 // Accept a quotation: becomes a real order at the quoted prices. Artwork is required.
-app.post('/quotes/:id/accept', requireCustomer, runUpload(uploadArtwork), (req, res) => {
+app.post('/quotes/:id/accept', requireCustomer, runUpload(uploadOrderFiles), (req, res) => {
+  const jobFile = req.files && req.files.job_file ? req.files.job_file[0] : null;
+  req.file = req.files && req.files.artwork ? req.files.artwork[0] : null;
+  const jobDetails = String(req.body.job_details || '').trim().slice(0, 20000);
   const q = getQuote(req.params.id);
-  if (!q || q.customer_id !== req.user.id) return res.status(404).send('Quote not found');
   const bad = (msg) => {
     if (req.file) fs.unlink(req.file.path, () => {});
+    if (jobFile) fs.unlink(jobFile.path, () => {});
+    if (!q) return res.status(404).send('Quote not found');
     flash(req, 'error', msg);
     return res.redirect(`/quotes/${q.id}`);
   };
+  if (!q || q.customer_id !== req.user.id) {
+    if (req.file) fs.unlink(req.file.path, () => {});
+    if (jobFile) fs.unlink(jobFile.path, () => {});
+    return res.status(404).send('Quote not found');
+  }
   // Rule: only an active, unexpired quotation can be converted, and only once.
   if (q.status !== 'quoted') return bad('This quotation has already been decided.');
   if (quoteExpired(q)) return bad('This quotation has expired. Generate a new one for current prices.');
@@ -2155,6 +2170,12 @@ app.post('/quotes/:id/accept', requireCustomer, runUpload(uploadArtwork), (req, 
         id, 'artwork', req.file.filename, req.file.originalname, req.file.size
       );
     }
+    if (jobFile) {
+      db.prepare('INSERT INTO job_files (order_id, stored_name, original_name, size) VALUES (?,?,?,?)').run(
+        id, jobFile.filename, jobFile.originalname, jobFile.size
+      );
+    }
+    if (jobDetails) db.prepare('UPDATE orders SET job_details = ? WHERE id = ?').run(jobDetails, id);
     db.prepare("UPDATE quotes SET status = 'accepted', decided_at = datetime('now'), order_id = ? WHERE id = ?")
       .run(id, q.id);
     logEvent(id, req.user, 'submitted', `Created from quotation ${q.quote_no} at the quoted prices`);
