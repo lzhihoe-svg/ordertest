@@ -140,13 +140,14 @@ textarea.flash{animation:flash .8s var(--ease)}
 .said i{display:inline-block;width:2px;height:1.05em;margin-left:2px;vertical-align:-.16em;background:var(--lime);animation:blink 1s steps(2,jump-none) infinite}
 @keyframes blink{50%{opacity:0}}
 @media(min-width:900px){
-  .hero{grid-template-columns:minmax(0,1fr) minmax(0,560px);gap:64px;padding:28px 0 16px}
+  .hero{grid-template-columns:minmax(0,1fr) minmax(0,560px);gap:64px;padding:28px 0 0}
   .stage{order:2}
   .said{margin:-56px auto 0 -48px;font-size:16.5px;border-radius:22px 22px 22px 6px}
 }
 @media(max-width:899px){.stage{max-width:min(100%,35svh)}.said{min-height:0;width:auto;margin:-26px 0 0;font-size:14.5px}.hero{padding-top:4px;gap:20px}.hero .lead{margin-top:12px}.hero-acts{margin-top:20px}}
 
-.shelf{margin-top:clamp(44px,5vw,64px)}
+.shelf{margin-top:clamp(20px,2.4vw,32px)}
+.shelf h2{max-width:none}
 .shelf h2,.ask h2{font-size:clamp(28px,5vw,46px);letter-spacing:-.035em;max-width:16ch}
 .shelf>p{color:var(--muted);margin-top:10px;font-size:17px}
 .shots-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 14px;margin-top:32px}
