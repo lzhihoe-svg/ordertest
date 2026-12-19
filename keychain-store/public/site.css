@@ -128,7 +128,7 @@ textarea.flash{animation:flash .8s var(--ease)}
 .hero{display:grid;gap:28px;align-items:center;padding:20px 0 8px}
 .hero h1{font-size:clamp(40px,10.5vw,84px);font-weight:700;letter-spacing:-.03em;line-height:.98}
 .hero h1 span{display:block}
-.hero .lead{font-size:clamp(17px,2.2vw,20px);max-width:30ch;margin-top:18px}
+.hero .lead{font-size:clamp(17px,2.2vw,20px);max-width:38ch;margin-top:18px}
 .hero-acts{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;margin-top:28px}
 .hero-acts a:not(.btn){font-weight:600}
 /* The big picture, with the sentence that describes it sitting on its corner like a message. */
@@ -164,13 +164,13 @@ textarea.flash{animation:flash .8s var(--ease)}
 .how li{counter-increment:how;display:grid;gap:6px;padding-top:18px;border-top:1.5px solid var(--ink)}
 .how li::before{content:"0" counter(how);font:500 14px var(--display);letter-spacing:.14em;color:var(--muted)}
 .how b{font:650 clamp(24px,3vw,32px)/1.1 var(--display);letter-spacing:-.03em}
-.how span{color:var(--muted);max-width:30ch}
+.how span{color:var(--muted);max-width:38ch}
 .duo{margin-top:clamp(64px,8vw,112px);display:grid;gap:28px;align-items:center}
 .duo img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:clamp(28px,5vw,48px);background:var(--tile);box-shadow:var(--lift)}
 .duo h2,.craft h2{font-size:clamp(30px,5vw,52px);letter-spacing:-.035em;line-height:1.02}
-.duo p{margin-top:16px;font-size:18px;color:var(--muted);max-width:34ch}
+.duo p{margin-top:16px;font-size:18px;color:var(--muted);max-width:46ch}
 .craft{margin-top:clamp(64px,8vw,112px);padding:clamp(32px,6vw,72px);border-radius:clamp(28px,5vw,48px);background:var(--ink);color:var(--surface)}
-.craft h2{max-width:14ch}
+.craft h2{max-width:none}
 .craft ul{list-style:none;margin:clamp(32px,5vw,56px) 0 0;padding:0;display:grid;gap:24px 32px}
 .craft li{display:grid;gap:6px;padding-top:16px;border-top:1px solid oklch(100% 0 0/.22)}
 .craft b{font:650 19px var(--display);letter-spacing:-.01em;color:var(--lime)}
