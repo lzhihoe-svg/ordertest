@@ -1,0 +1,28 @@
+<!-- title: Contact us · Aramega Acrylic Keychains | desc: Ask Aramega about custom acrylic keychains, bulk orders or an order you have placed. -->
+<main class="page slim">
+  <div class="head"><h1>Contact us</h1><p class="lead">Questions about a design, a bulk order or an order you have placed? WhatsApp is the fastest way to reach us.</p></div>
+  <div class="panel spread"><div><h2 style="margin:0">WhatsApp</h2><p class="muted">Usually answered within working hours.</p></div><a class="btn wa" data-wa target="_blank" rel="noopener">{{WA}}Message us on WhatsApp</a></div>
+  <form class="panel" id="f" novalidate><h2>Send us a message</h2>
+    <div class="fields">
+      <label>Your name<input id="name" autocomplete="name" maxlength="80" required></label>
+      <label>Contact number (optional)<input id="phone" type="tel" autocomplete="tel" maxlength="30"></label>
+      <label class="wide">Email<input id="email" type="email" autocomplete="email" maxlength="120" required></label>
+      <label class="wide">Message<textarea id="message" maxlength="2000" style="min-height:140px;font-size:16px" required></textarea></label>
+    </div>
+    <p class="msg" id="msg" role="alert"></p>
+    <button class="btn go big" id="go" style="margin-top:14px">Send message</button>
+  </form>
+  <div class="okmsg" id="ok" hidden style="margin-top:16px"><b>Message sent. Thank you!</b> We will reply to your email or contact number.</div>
+  <p class="muted small" style="margin-top:20px">Aramega Textile Sdn Bhd</p>
+</main>
+<script>
+shop.boot.then((c) => { if (c.user && !c.user.guest) { $('name').value = c.user.name; $('email').value = c.user.email; $('phone').value = c.user.phone; } });
+$('f').addEventListener('submit', async (e) => {
+  e.preventDefault(); $('msg').classList.remove('show');
+  document.querySelectorAll('.bad').forEach((n) => n.classList.remove('bad'));
+  $('go').disabled = true;
+  try { await shop.api('/api/contact', { name: $('name').value, email: $('email').value, phone: $('phone').value, message: $('message').value }); $('f').hidden = true; $('ok').hidden = false; }
+  catch (err) { shop.show($('msg'), err.message); if (err.field && $(err.field)) { $(err.field).classList.add('bad'); $(err.field).focus(); } }
+  $('go').disabled = false;
+});
+</script>

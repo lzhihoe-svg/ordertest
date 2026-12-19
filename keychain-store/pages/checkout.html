@@ -1,0 +1,71 @@
+<!-- title: Checkout · Aramega Acrylic Keychains | desc: Enter your details and choose delivery to place your keychain order. -->
+<main class="page">
+  <div class="head"><h1>Checkout</h1></div>
+  <form class="cols" id="f" novalidate hidden>
+    <div>
+      <div class="panel"><h2>Your details</h2><div class="fields">
+        <label>Your name<input id="name" autocomplete="name" maxlength="80" required></label>
+        <label>Contact number<input id="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="e.g. 012 345 6789" required></label>
+        <label class="wide">Email<input id="email" disabled></label>
+      </div></div>
+      <div class="panel" id="delivery" hidden><h2>Delivery</h2>
+        <fieldset class="choice" aria-label="Delivery method">
+          <label><input type="radio" name="method" value="courier" checked><span>Courier<small id="courierp"></small></span></label>
+          <label><input type="radio" name="method" value="pickup"><span>Self pickup<small>Free. We will message you when your order is ready to collect.</small></span></label>
+        </fieldset>
+        <div class="fields" id="addr" style="margin-top:14px">
+          <label class="wide">Address<input id="line1" autocomplete="address-line1" maxlength="120"></label>
+          <label class="wide">Address line 2 (optional)<input id="line2" autocomplete="address-line2" maxlength="120"></label>
+          <label>Postcode<input id="postcode" inputmode="numeric" autocomplete="postal-code" maxlength="5"></label>
+          <label>Town or city<input id="city" autocomplete="address-level2" maxlength="60"></label>
+          <label class="wide">State<select id="state" autocomplete="address-level1"><option value="">Choose a state</option></select></label>
+        </div>
+      </div>
+      <div class="panel"><h2>Note for us <small>optional</small></h2><textarea id="note" maxlength="500" style="min-height:90px;font-size:16px" placeholder="Anything we should know about this order"></textarea></div>
+    </div>
+    <div class="panel summary">
+      <h2>Your order</h2>
+      <div id="items" class="stack small" style="margin-bottom:14px"></div>
+      <div class="sum"><div><span>Subtotal</span><b id="sub"></b></div><div id="shiprow"><span>Delivery</span><b id="shipv"></b></div><div class="big"><span>Total</span><span id="total"></span></div></div>
+      <p class="msg" id="msg" role="alert"></p>
+      <button class="btn go big block" id="go">Continue to payment</button>
+      <p class="small muted center" style="margin-top:10px">By placing this order you agree to our <a href="/terms">terms and conditions</a>.</p>
+    </div>
+  </form>
+</main>
+<script>
+shop.boot.then(async (c) => {
+  if (!c.user || c.user.guest) return shop.toLogin();
+  const cart = await shop.api('/api/cart');
+  if (!cart.lines.length) return location.replace('/cart');
+  const u = c.user, a = u.address || {};
+  $('name').value = u.name; $('phone').value = u.phone; $('email').value = u.email;
+  $('state').append(...c.states.map((s) => el('option', { value: s, textContent: s })));
+  for (const k of ['line1', 'line2', 'postcode', 'city', 'state']) $(k).value = a[k] || '';
+  $('courierp').textContent = shop.money(c.shipWest) + ' Peninsular Malaysia, ' + shop.money(c.shipEast) + ' Sabah, Sarawak and Labuan';
+  $('delivery').hidden = $('shiprow').hidden = !cart.physical;
+  $('items').replaceChildren(...cart.lines.map((l) => el('div', { className: 'spread' }, el('span', { textContent: (l.kind === 'hd' ? '' : l.qty.toLocaleString('en-MY') + ' × ') + l.title }), el('b', { textContent: shop.money(l.total) }))));
+  $('sub').textContent = shop.money(cart.subtotal);
+  const method = () => document.querySelector('[name=method]:checked').value;
+  function totals() {
+    const pickup = method() === 'pickup', ship = !cart.physical || pickup ? 0 : c.east.includes($('state').value) ? c.shipEast : c.shipWest;
+    $('addr').hidden = pickup;
+    $('shipv').textContent = pickup ? 'Free' : $('state').value ? shop.money(ship) : 'Choose a state';
+    $('total').textContent = shop.money(cart.subtotal + ship);
+  }
+  $('f').addEventListener('input', totals); totals();
+  $('f').hidden = false;
+  $('f').addEventListener('submit', async (e) => {
+    e.preventDefault(); $('msg').classList.remove('show');
+    document.querySelectorAll('.bad').forEach((n) => n.classList.remove('bad'));
+    const body = { contact: { name: $('name').value, phone: $('phone').value }, note: $('note').value, delivery: { method: method(), address: Object.fromEntries(['line1', 'line2', 'postcode', 'city', 'state'].map((k) => [k, $(k).value])) } };
+    $('go').disabled = true;
+    try { const { no } = await shop.api('/api/checkout', body); location.href = '/pay?no=' + no; }
+    catch (err) {
+      if (err.login) return shop.toLogin();
+      shop.show($('msg'), err.message); $('go').disabled = false;
+      if (err.field && $(err.field)) { $(err.field).classList.add('bad'); $(err.field).focus(); }
+    }
+  });
+});
+</script>

@@ -1,0 +1,64 @@
+<!-- title: My account · Aramega Acrylic Keychains | desc: Your designs, design changes, orders and details. -->
+<main class="page">
+  <div class="head spread"><div><h1 id="hello">My account</h1><p class="lead" id="who"></p></div><button class="btn ghost" id="out" type="button">Sign out</button></div>
+  <div id="body" hidden>
+    <div class="panel wallet">
+      <div><h2 style="margin:0">Design changes left</h2><p class="muted small">A new prompt or a change to a design uses 1.</p></div>
+      <b class="n" id="credits"></b>
+      <div class="inline" id="packs"></div>
+    </div>
+    <div class="panel"><div class="spread" style="margin-bottom:12px"><h2 style="margin:0">My designs</h2><a class="btn go sm" href="/design">New design</a></div>
+      <div class="gallery" id="designs"></div>
+      <p class="muted small" style="margin-top:12px">Designs you have not ordered are kept for 30 days.</p></div>
+    <div class="panel"><h2>My orders</h2><div class="olist" id="orders"></div></div>
+    <div class="cols" style="margin-top:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))">
+      <form class="panel" id="pf" novalidate><h2>My details</h2><div class="fields">
+        <label>Name<input id="name" autocomplete="name" maxlength="80"></label>
+        <label>Contact number<input id="phone" type="tel" autocomplete="tel" maxlength="30"></label>
+        <label class="wide">Delivery address<input id="line1" autocomplete="address-line1" maxlength="120"></label>
+        <label class="wide">Address line 2<input id="line2" autocomplete="address-line2" maxlength="120"></label>
+        <label>Postcode<input id="postcode" inputmode="numeric" maxlength="5"></label>
+        <label>Town or city<input id="city" maxlength="60"></label>
+        <label class="wide">State<select id="state"><option value="">Choose a state</option></select></label></div>
+        <p class="msg" id="pmsg" role="alert"></p><button class="btn dark" style="margin-top:14px">Save details</button><span class="small" id="pok" role="status" style="margin-left:10px;font-weight:700"></span></form>
+      <form class="panel" id="pw" novalidate style="margin-top:0"><h2>Change password</h2><div class="stack">
+        <label>Current password<input id="current" type="password" autocomplete="current-password" maxlength="100"></label>
+        <label>New password<input id="next" type="password" autocomplete="new-password" maxlength="100"></label></div>
+        <p class="msg" id="wmsg" role="alert"></p><button class="btn dark" style="margin-top:14px">Change password</button><span class="small" id="wok" role="status" style="margin-left:10px;font-weight:700"></span></form>
+    </div>
+  </div>
+</main>
+<script>
+shop.boot.then(async (c) => {
+  if (!c.user || c.user.guest) return shop.toLogin();
+  const u = c.user, a = u.address || {};
+  $('hello').textContent = 'Hi, ' + u.name.split(' ')[0]; $('who').textContent = u.email;
+  $('credits').textContent = u.credits;
+  $('packs').replaceChildren(...c.packs.map((p) => el('button', { className: 'btn ghost', type: 'button', textContent: p.n + ' more · ' + shop.money(p.price), onclick: () => shop.buyNow({ kind: 'credits', n: p.n }, '/account').catch((e) => alert(e.message)) })));
+  $('state').append(...c.states.map((s) => el('option', { value: s, textContent: s })));
+  $('name').value = u.name; $('phone').value = u.phone;
+  for (const k of ['line1', 'line2', 'postcode', 'city', 'state']) $(k).value = a[k] || '';
+  $('body').hidden = false;
+
+  const [{ designs }, { orders }] = await Promise.all([shop.api('/api/designs'), shop.api('/api/orders')]);
+  $('designs').replaceChildren(...(designs.length ? designs.map((d) => el('div', { className: 'dcard' }, el('img', { src: d.img, alt: d.idea, loading: 'lazy' }), el('div', {}, el('p', { textContent: d.idea }),
+    el('div', { className: 'btns' }, el('a', { className: 'btn ghost sm', href: '/design?d=' + d.id, textContent: 'Change' }), el('a', { className: 'btn go sm', href: '/keychain?d=' + d.id, textContent: 'Order' }),
+      d.hd ? el('button', { className: 'btn dark sm full', type: 'button', textContent: 'Download Full HD', onclick: (e) => shop.downloadHd(d.id, e.currentTarget) })
+        : el('button', { className: 'btn ghost sm full', type: 'button', textContent: 'Full HD, no watermark · ' + shop.money(c.hdPrice), onclick: () => shop.buyNow({ kind: 'hd', designId: d.id }, '/account').catch((e) => alert(e.message)) })))))
+    : [el('p', { className: 'muted', textContent: 'No designs yet. Your designs appear here as you make them.' })]));
+  $('orders').replaceChildren(...(orders.length ? orders.map((o) => { const t = el('span', { className: 'tag ' + o.status, textContent: o.statusLabel });
+    return el('a', { href: (o.status === 'pending' ? '/pay?no=' : '/order?no=') + o.no }, el('b', { textContent: o.no }), el('small', { textContent: shop.when(o.created) + ' · ' + o.items.map((i) => (i.kind === 'hd' ? '' : i.qty + ' × ') + i.title).join(', ') }), el('span', { className: 'amt' }, shop.money(o.total), t)); })
+    : [el('p', { className: 'muted', textContent: 'No orders yet.' })]));
+});
+$('out').onclick = async () => { await shop.api('/api/logout', {}); location.href = '/'; };
+function wire(form, msg, ok, path, body, done) {
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault(); msg.classList.remove('show'); ok.textContent = '';
+    form.querySelectorAll('.bad').forEach((n) => n.classList.remove('bad'));
+    try { await shop.api(path, body()); ok.textContent = done; }
+    catch (err) { shop.show(msg, err.message); if (err.field && $(err.field)) { $(err.field).classList.add('bad'); $(err.field).focus(); } }
+  });
+}
+wire($('pf'), $('pmsg'), $('pok'), '/api/profile', () => ({ name: $('name').value, phone: $('phone').value, address: Object.fromEntries(['line1', 'line2', 'postcode', 'city', 'state'].map((k) => [k, $(k).value])) }), 'Saved.');
+wire($('pw'), $('wmsg'), $('wok'), '/api/password', () => ({ current: $('current').value, next: $('next').value }), 'Password changed.');
+</script>

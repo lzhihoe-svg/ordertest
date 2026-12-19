@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#c1e788">
+<title>Aramega Acrylic Keychains · Describe it, see it, order it</title>
+<meta name="description" content="Describe your idea and see a mockup of your own acrylic keychain in under a minute. Change it until it is right, then order online. Priced by size and quantity.">
+<link rel="icon" href="/favicon.png">
+<link rel="preload" href="/fonts/rubik.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<script src="/site.js"></script>
+</head>
+<body>
+<div class="banner" id="testbanner" hidden></div>
+<header class="bar"><div class="bar-in">
+  <a class="brand" href="/"><img src="/logo.png" alt="Aramega" width="44" height="44"><div><b>Aramega</b><span>Acrylic Keychains</span></div></a>
+  <nav class="nav" aria-label="Main"><a href="/design">Design yours</a><a href="/keychain">Keychain and prices</a><a href="/contact">Contact us</a></nav>
+  <div class="bar-acts"><a class="btn ghost sm keep" id="acct" href="/login"><span>Sign in</span></a><a class="btn ghost sm keep cartbtn" href="/cart" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.5l2.2 11h10.6L20.5 7H7"/><circle cx="9.5" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg><span>Cart</span><b id="cartn" hidden>0</b></a></div>
+</div></header>
+<script src="/ideas.js"></script>
+<main class="page">
+  <section class="hero">
+    <div>
+      <h1>Your own acrylic keychain. <em>Describe it, see it, order it.</em></h1>
+      <p class="lead">Type your idea and get a mockup in under a minute. Your first design is free, with <span data-free>5</span> free changes to get it right.</p>
+      <form class="heroform" action="/design" method="get">
+        <label class="q" for="idea">What should your keychain look like?</label>
+        <textarea id="idea" name="idea" maxlength="500" placeholder="Example: A chubby orange cat holding a cup of bubble tea, with the name 'Oyen' underneath."></textarea>
+        <input type="hidden" name="go" value="1">
+        <div class="chips" id="chips" aria-label="Example ideas"></div>
+        <button class="btn go big block">Show me my keychain</button>
+      </form>
+    </div>
+    <div class="showcase">
+      <svg viewBox="0 0 60 60" fill="none" stroke="#12140f" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><circle cx="30" cy="9" r="6"/><path d="M30 15v5"/><path d="M26 22a4 4 0 0 1 8 0v2c9 1 16 8 16 16 0 9-9 16-20 16S10 49 10 40c0-8 7-15 16-16z" fill="#fff"/><circle cx="30" cy="22.5" r="1.6" fill="#fff" stroke-width="1.1"/><circle cx="30" cy="40" r="10.5" fill="#c1e788"/><path d="m30 33 2 4.6 5 .6-3.700 3.400 1 5-4.300-2.500-4.300 2.500 1-5-3.700-3.400 5-.6z" fill="#12140f" stroke="none"/></svg>
+      <p>Clear acrylic, cut to your design<small>Printed in full colour, with a metal keyring</small></p>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li><b>Describe your idea</b><span>A character, a logo idea, names, a date. Plain words are enough.</span></li>
+      <li><b>Change it until it is right</b><span>Ask for a different colour, new wording or another version. <span data-free>5</span> changes are free.</span></li>
+      <li><b>Pick a size and quantity</b><span>See the price straight away, then check out. We make and deliver your keychains.</span></li>
+    </ol>
+  </section>
+
+  <section class="section">
+    <h2>Keychain prices</h2>
+    <p class="lead">Price for each keychain, by size (longest side) and how many you order. The more you order, the lower the price each.</p>
+    <div class="ptablewrap"><table class="ptable" id="ptable"></table></div>
+    <p class="small muted" style="margin-top:10px">Production takes <span data-lead>about a week</span>. <a href="/keychain">See the full keychain details</a></p>
+  </section>
+
+  <section class="section">
+    <h2>What is free and what is paid</h2>
+    <p class="lead">Trying your idea costs nothing. You only pay for what you decide to keep.</p>
+    <div class="split">
+      <div class="plan"><h3>Free</h3><ul>
+        <li><span>Your first design</span><b>Free</b></li>
+        <li><span><span data-free>5</span> changes or new prompts</span><b>Free</b></li>
+        <li><span>Download with the Aramega watermark</span><b>Free</b></li>
+      </ul></div>
+      <div class="plan paid"><h3>Paid</h3><ul id="paid"></ul></div>
+    </div>
+  </section>
+
+  <section class="cta">
+    <div><h2>Have an idea already?</h2><p>See it as a keychain in under a minute.</p></div>
+    <a class="btn go big" href="/design">Start designing</a>
+  </section>
+</main>
+<script>
+const idea = $('idea');
+for (let i = 0; i < 3; i++) { const t = randomIdea(); $('chips').append(el('button', { type: 'button', textContent: t, onclick: () => { idea.value = t; idea.focus(); } })); }
+document.querySelector('.heroform').addEventListener('submit', (e) => { if (idea.value.trim().length < 5) { e.preventDefault(); idea.value = randomIdea(); idea.focus(); } });
+shop.boot.then((c) => {
+  document.querySelectorAll('[data-free]').forEach((n) => (n.textContent = c.freeChanges));
+  document.querySelectorAll('[data-lead]').forEach((n) => (n.textContent = c.leadTime));
+  $('ptable').innerHTML = '<thead><tr><th>Size</th>' + c.tiers.map((t) => '<th>' + t.toLocaleString('en-MY') + '+ pcs</th>').join('') + '</tr></thead><tbody>' +
+    c.sizes.map((s) => '<tr><td>' + s + ' cm</td>' + c.prices[s].map((p) => '<td>' + shop.money(p) + '</td>').join('') + '</tr>').join('') + '</tbody>';
+  const low = Math.min(...c.sizes.map((s) => c.prices[s][c.tiers.length - 1]));
+  $('paid').append(
+    ...c.packs.map((p) => el('li', {}, el('span', { textContent: p.n + ' more changes' }), el('b', { textContent: shop.money(p.price) }))),
+    el('li', {}, el('span', { textContent: 'Full HD download, no watermark' }), el('b', { textContent: shop.money(c.hdPrice) })),
+    el('li', {}, el('span', { textContent: 'Your keychains, made and delivered' }), el('b', { textContent: 'from ' + shop.money(low) + ' each' })));
+});
+</script>
+<footer class="foot"><div><b>Aramega Textile Sdn Bhd</b><br>Mockups are made by AI to help you share your idea. Final artwork, size and colours are confirmed by Aramega before production.</div>
+<nav aria-label="Footer"><a href="/keychain">Prices</a><a href="/contact">Contact us</a><a href="/terms">Terms and conditions</a><a href="/account">My account</a><a data-wa href="https://wa.me/60122385365" target="_blank" rel="noopener">WhatsApp</a></nav></footer>
+</body>
+</html>

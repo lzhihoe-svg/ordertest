@@ -1,0 +1,66 @@
+// Shared by every shop page: the signed-in customer, prices, the cart count, and small helpers.
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter((k) => k != null)); return n; };
+
+const shop = {
+  // Settings, prices and the customer. Pages wait for this before drawing prices.
+  boot: fetch('/api/boot').then((r) => r.json()),
+  async api(path, body) {
+    let r;
+    try { r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }
+    catch { throw new Error('Could not reach the shop. Check your connection and try again.'); }
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(data.error || 'Something went wrong. Please try again.'), data, { status: r.status });
+    return data;
+  },
+  money: (sen) => (shop.cfg?.currency || 'RM') + (sen / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+  // Price of one keychain: the row for its size, the column for the largest quantity break reached.
+  unitPrice(size, qty) {
+    const c = shop.cfg, row = c.prices[size]; let i = 0;
+    c.tiers.forEach((t, n) => { if (qty >= t) i = n; });
+    return row ? row[i] : null;
+  },
+  wa: (text) => 'https://wa.me/' + (shop.cfg?.whatsapp || '60122385365') + (text ? '?text=' + encodeURIComponent(text) : ''),
+  show(msg, text) { msg.textContent = text; msg.classList.add('show'); },
+  when: (iso) => new Date(iso).toLocaleString('en-MY', { dateStyle: 'medium', timeStyle: 'short' }),
+  // Sends the visitor to sign in, then back to where they were.
+  toLogin: () => location.replace('/login?next=' + encodeURIComponent(location.pathname + location.search)),
+  // Puts one thing in the cart and goes straight to checkout (used for extra changes and HD files).
+  async buyNow(item, backTo) {
+    await shop.api('/api/cart/add', item);
+    if (backTo) sessionStorage.setItem('backTo', backTo);
+    location.href = '/checkout';
+  },
+  // The Full HD file without watermark, for a design the customer has bought it for.
+  async downloadHd(id, btn) {
+    const label = btn.textContent; btn.disabled = true; btn.textContent = 'Preparing your file… up to a minute';
+    try {
+      const data = await shop.api('/api/design/' + id + '/hd');
+      const b64 = data.data?.[0]?.b64_json;
+      if (!b64) throw new Error('The file came back incomplete. Please try again.');
+      let blob;
+      if (data.mime === 'image/svg+xml') { // sample drawing from preview mode: enlarge it here
+        const img = new Image(); img.src = 'data:image/svg+xml;base64,' + b64; await img.decode();
+        const c = el('canvas', { width: 2048, height: 2048 }); c.getContext('2d').drawImage(img, 0, 0, 2048, 2048);
+        blob = await new Promise((ok) => c.toBlob(ok, 'image/png'));
+      } else blob = await (await fetch('data:image/png;base64,' + b64)).blob();
+      const a = el('a', { href: URL.createObjectURL(blob), download: 'aramega-keychain-' + id + '-fullhd.png' }); a.click();
+      btn.textContent = 'Downloaded. Tap to download again';
+    } catch (e) { btn.textContent = label; alert(e.message); }
+    btn.disabled = false;
+  },
+};
+
+shop.boot.then((c) => {
+  shop.cfg = c;
+  const ready = () => {
+    if (c.user && !c.user.guest) { $('acct').href = '/account'; $('acct').firstChild.textContent = 'My account'; }
+    if (c.cart) { $('cartn').textContent = c.cart; $('cartn').hidden = false; }
+    document.querySelectorAll('[data-wa]').forEach((a) => (a.href = shop.wa(a.dataset.wa || 'Hi Aramega, I have a question about your acrylic keychains.')));
+    const b = $('testbanner'), notes = [];
+    if (c.demo) notes.push('Preview mode: designs are sample drawings until the image service is connected.');
+    if (c.testPay) notes.push('Test checkout: payments are simulated and no money is taken.');
+    if (notes.length) { b.textContent = notes.join(' '); b.hidden = false; }
+  };
+  document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', ready) : ready();
+}).catch(() => {});

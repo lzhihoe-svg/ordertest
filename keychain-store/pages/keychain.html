@@ -1,0 +1,92 @@
+<!-- title: Custom acrylic keychain · Sizes and prices · Aramega | desc: Custom printed acrylic keychains cut to the shape of your design. Choose a size and quantity and see the price straight away. -->
+<main class="page">
+  <div class="product">
+    <div>
+      <div class="head"><h1>Custom acrylic keychain</h1>
+      <p class="lead">Your design printed in full colour on clear acrylic, cut to the shape of the artwork, with a metal keyring. Priced by size and quantity.</p></div>
+      <ul class="specs">
+        <li><b>Material</b><span>Clear acrylic, about 3 mm thick</span></li>
+        <li><b>Shape</b><span>Cut to follow your design, with a thin clear border</span></li>
+        <li><b>Print</b><span>Full colour</span></li>
+        <li><b>Fitting</b><span>Round hole with a silver metal keyring and short chain</span></li>
+        <li><b>Sizes</b><span id="sizelist"></span></li>
+        <li><b>Smallest order</b><span id="minq"></span></li>
+        <li><b>Production</b><span id="lead"></span></li>
+        <li><b>Delivery</b><span id="ship"></span></li>
+      </ul>
+    </div>
+
+    <form class="calc" id="calc" novalidate>
+      <h2>Price your order</h2>
+      <div class="chosen" id="chosen" hidden><img id="cimg" alt="Your design"><div><b>Your design</b><p id="cidea"></p></div></div>
+      <div id="pickwrap" hidden><span class="q">Choose one of your designs</span><div class="picker" id="picker"></div></div>
+      <span class="q" id="sizeq">Size (longest side)</span>
+      <fieldset class="sizes" id="sizes" aria-labelledby="sizeq"></fieldset>
+      <label class="q" for="qty">Quantity</label>
+      <input id="qty" type="number" inputmode="numeric" min="1" step="1" value="50">
+      <div class="total" aria-live="polite"><b id="total"></b><span id="each"></span></div>
+      <p class="nudge" id="nudge"></p>
+      <p class="msg" id="msg" role="alert"></p>
+      <button class="btn go big block" id="add" style="margin-top:12px">Add to cart</button>
+      <a class="btn go big block" id="start" href="/design" style="margin-top:12px" hidden>Design your keychain first</a>
+      <p class="small muted center" style="margin-top:10px" id="calcnote"></p>
+    </form>
+  </div>
+  <section class="section" style="margin-top:44px">
+        <h2>Price for each keychain</h2>
+        <p class="lead">The highlighted box is the price for the size and quantity you chose.</p>
+        <div class="ptablewrap"><table class="ptable" id="ptable"></table></div>
+  </section>
+</main>
+<script>
+let design = null;
+shop.boot.then(async (c) => {
+  $('sizelist').textContent = c.sizes.map((s) => s + ' cm').join(', ') + ' (longest side)';
+  $('minq').textContent = c.tiers[0] + (c.tiers[0] === 1 ? ' piece' : ' pieces');
+  $('lead').textContent = c.leadTime[0].toUpperCase() + c.leadTime.slice(1);
+  $('ship').textContent = 'Courier ' + shop.money(c.shipWest) + ' (Peninsular Malaysia), ' + shop.money(c.shipEast) + ' (Sabah, Sarawak, Labuan), or free self pickup';
+  $('qty').min = c.tiers[0];
+  const start = c.sizes.includes('5') ? '5' : c.sizes[0];
+  $('sizes').replaceChildren(...c.sizes.map((s) => el('label', {}, el('input', { type: 'radio', name: 'size', value: s, checked: s === start }), el('span', { textContent: s + ' cm' }))));
+  $('ptable').innerHTML = '<thead><tr><th>Size</th>' + c.tiers.map((t) => '<th>' + t.toLocaleString('en-MY') + '+ pcs</th>').join('') + '</tr></thead><tbody>' +
+    c.sizes.map((s) => '<tr data-s="' + s + '"><td>' + s + ' cm</td>' + c.prices[s].map((p) => '<td>' + shop.money(p) + '</td>').join('') + '</tr>').join('') + '</tbody>';
+
+  const size = () => document.querySelector('[name=size]:checked').value;
+  function price() {
+    const q = parseInt($('qty').value), ok = q >= c.tiers[0];
+    document.querySelectorAll('#ptable td.on').forEach((n) => n.classList.remove('on'));
+    if (!ok) { $('total').textContent = '-'; $('each').textContent = 'Enter a quantity of at least ' + c.tiers[0] + '.'; $('nudge').textContent = ''; return; }
+    const unit = shop.unitPrice(size(), q), i = c.tiers.reduce((a, t, n) => (q >= t ? n : a), 0);
+    $('total').textContent = shop.money(unit * q);
+    $('each').textContent = q.toLocaleString('en-MY') + ' × ' + shop.money(unit) + ' each, before delivery';
+    document.querySelector('#ptable tr[data-s="' + size() + '"]').children[i + 1].classList.add('on');
+    const next = c.tiers[i + 1];
+    $('nudge').textContent = next ? 'Order ' + next.toLocaleString('en-MY') + ' or more and pay ' + shop.money(c.prices[size()][i + 1]) + ' each.' : '';
+  }
+  $('calc').addEventListener('input', price); price();
+
+  function choose(d) {
+    design = d;
+    $('chosen').hidden = false; $('cimg').src = d.img; $('cidea').textContent = d.idea;
+    $('add').hidden = false; $('start').hidden = true;
+    $('calcnote').textContent = 'You can still change the size and quantity in your cart.';
+    document.querySelectorAll('#picker button').forEach((b) => b.classList.toggle('on', b.dataset.id === d.id));
+  }
+  const { designs } = await shop.api('/api/designs').catch(() => ({ designs: [] }));
+  const want = new URLSearchParams(location.search).get('d'), picked = designs.find((d) => d.id === want);
+  if (designs.length > 1 || (designs.length && !picked)) {
+    $('pickwrap').hidden = false;
+    $('picker').replaceChildren(...designs.slice(0, 12).map((d) => { const b = el('button', { type: 'button', title: d.idea, onclick: () => choose(d) }, el('img', { src: d.img, alt: d.idea, loading: 'lazy' })); b.dataset.id = d.id; return b; }));
+  }
+  if (picked) choose(picked);
+  else { $('add').hidden = true; $('start').hidden = false; $('calcnote').textContent = designs.length ? 'Choose a design above, or make a new one.' : 'Designing is free. You only pay when you order.'; }
+
+  $('calc').addEventListener('submit', async (e) => {
+    e.preventDefault(); $('msg').classList.remove('show');
+    if (!design) return;
+    $('add').disabled = true;
+    try { await shop.api('/api/cart/add', { kind: 'keychain', designId: design.id, size: size(), qty: $('qty').value }); location.href = '/cart'; }
+    catch (err) { shop.show($('msg'), err.message); $('add').disabled = false; }
+  });
+});
+</script>

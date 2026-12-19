@@ -1,0 +1,45 @@
+<!-- title: Your order · Aramega Acrylic Keychains | desc: The details and status of your keychain order. -->
+<main class="page slim">
+  <div id="thanks" class="okmsg" hidden></div>
+  <div class="head spread"><h1 id="h">Order</h1><span class="tag" id="status"></span></div>
+  <div id="body" hidden>
+    <div class="panel" id="paybox" hidden><div class="spread"><div><b>This order is waiting for payment.</b><p class="muted small">It is made once payment is received.</p></div><a class="btn go" id="paynow">Pay now</a></div></div>
+    <div class="panel"><h2>Items</h2><div id="items"></div>
+      <div class="sum" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)"><div><span>Subtotal</span><b id="sub"></b></div><div id="shiprow"><span>Delivery</span><b id="ship"></b></div><div class="big"><span>Total</span><span id="total"></span></div></div></div>
+    <div class="panel"><h2>Details</h2><table id="details"></table></div>
+    <div class="inline" style="margin-top:16px"><a class="btn ghost" href="/account">All my orders</a><a class="btn wa" id="wa" target="_blank" rel="noopener">{{WA}}Ask about this order</a></div>
+  </div>
+</main>
+<script>
+shop.boot.then(async (c) => {
+  if (!c.user || c.user.guest) return shop.toLogin();
+  const q = new URLSearchParams(location.search);
+  let o;
+  try { ({ order: o } = await shop.api('/api/order/' + (q.get('no') || ''))); } catch { return location.replace('/account'); }
+  $('h').textContent = 'Order ' + o.no; document.title = 'Order ' + o.no + ' · Aramega';
+  $('status').textContent = o.statusLabel; $('status').classList.add(o.status);
+  if (q.get('paid') && o.status !== 'pending') {
+    const backTo = sessionStorage.getItem('backTo'); sessionStorage.removeItem('backTo');
+    const got = [o.items.some((i) => i.kind === 'credits') ? 'your extra changes are ready to use' : '', o.items.some((i) => i.kind === 'hd') ? 'your Full HD file is ready to download below' : '', o.physical ? 'we will start on your keychains' : ''].filter(Boolean).join(', and ');
+    $('thanks').replaceChildren(el('b', { textContent: 'Payment received. Thank you! ' }), 'Your order number is ' + o.no + ': ' + got + '. ', backTo ? el('a', { href: backTo, textContent: 'Back to your design' }) : '');
+    $('thanks').hidden = false;
+    history.replaceState(null, '', '/order?no=' + o.no);
+  }
+  $('paybox').hidden = o.status !== 'pending'; $('paynow').href = '/pay?no=' + o.no;
+  $('items').replaceChildren(...o.items.map((l) => el('div', { className: 'cline' },
+    l.designId ? el('img', { className: 'pic', src: '/img/' + l.designId + '.jpg', alt: '' }) : el('div', { className: 'pic txt', textContent: '+' + l.n }),
+    el('div', {}, el('h3', { textContent: l.title }), l.idea ? el('p', { className: 'idea', textContent: l.idea }) : null,
+      el('div', { className: 'ctl' }, el('span', { className: 'muted small', textContent: l.kind === 'hd' ? '' : l.qty.toLocaleString('en-MY') + ' × ' + shop.money(l.unit) }),
+        l.kind === 'hd' && o.status !== 'pending' ? el('button', { className: 'btn dark sm', type: 'button', textContent: 'Download Full HD', onclick: (e) => shop.downloadHd(l.designId, e.currentTarget) }) : null,
+        el('div', { className: 'price', textContent: shop.money(l.total) }))))));
+  $('sub').textContent = shop.money(o.subtotal); $('ship').textContent = o.shipping ? shop.money(o.shipping) : 'Free'; $('shiprow').hidden = !o.physical; $('total').textContent = shop.money(o.total);
+  const a = o.delivery.address || {};
+  const rows = [['Placed', shop.when(o.created)], ['Paid', o.paidAt ? shop.when(o.paidAt) + (o.payRef ? ' · ref ' + o.payRef : '') : 'Not yet'],
+    o.physical ? ['Delivery', o.delivery.method === 'pickup' ? 'Self pickup' : ['Courier to ' + o.contact.name, a.line1, a.line2, a.postcode + ' ' + a.city, a.state].filter(Boolean).join(', ')] : null,
+    o.physical ? ['Production', c.leadTime[0].toUpperCase() + c.leadTime.slice(1)] : null,
+    o.tracking ? ['Tracking number', o.tracking] : null, o.note ? ['Your note', o.note] : null, ['Contact', o.contact.name + ' · ' + o.contact.phone]].filter(Boolean);
+  $('details').replaceChildren(...rows.map(([k, v]) => el('tr', {}, el('th', { textContent: k }), el('td', { textContent: v }))));
+  $('wa').href = shop.wa('Hi Aramega, I have a question about my keychain order ' + o.no + '.');
+  $('body').hidden = false;
+});
+</script>

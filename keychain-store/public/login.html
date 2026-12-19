@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#c1e788">
+<title>Sign in · Aramega Acrylic Keychains</title>
+<meta name="description" content="Sign in or create an account to order your keychains and keep your designs.">
+<link rel="icon" href="/favicon.png">
+<link rel="preload" href="/fonts/rubik.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<script src="/site.js"></script>
+</head>
+<body>
+<div class="banner" id="testbanner" hidden></div>
+<header class="bar"><div class="bar-in">
+  <a class="brand" href="/"><img src="/logo.png" alt="Aramega" width="44" height="44"><div><b>Aramega</b><span>Acrylic Keychains</span></div></a>
+  <nav class="nav" aria-label="Main"><a href="/design">Design yours</a><a href="/keychain">Keychain and prices</a><a href="/contact">Contact us</a></nav>
+  <div class="bar-acts"><a class="btn ghost sm keep" id="acct" href="/login"><span>Sign in</span></a><a class="btn ghost sm keep cartbtn" href="/cart" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.5l2.2 11h10.6L20.5 7H7"/><circle cx="9.5" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg><span>Cart</span><b id="cartn" hidden>0</b></a></div>
+</div></header>
+<main class="page tiny">
+  <div class="head center"><h1 id="h">Sign in</h1><p class="lead" id="lead">Your designs, changes and orders are kept in your account.</p></div>
+  <div class="panel">
+    <div class="seg" role="tablist"><button type="button" role="tab" id="t-in" aria-selected="true">Sign in</button><button type="button" role="tab" id="t-up" aria-selected="false">Create account</button></div>
+    <form id="in" class="stack" novalidate>
+      <label>Email<input id="i-email" type="email" autocomplete="email" maxlength="120" required></label>
+      <label>Password<input id="i-password" type="password" autocomplete="current-password" maxlength="100" required></label>
+      <p class="msg" id="i-msg" role="alert"></p>
+      <button class="btn go big block">Sign in</button>
+      <p class="small muted center">Forgot your password? <a data-wa="Hi Aramega, I forgot the password for my keychain account. My email is: " target="_blank" rel="noopener">Message us on WhatsApp</a> and we will reset it.</p>
+    </form>
+    <form id="up" class="stack" novalidate hidden>
+      <label>Your name<input id="name" autocomplete="name" maxlength="80" required></label>
+      <label>Email<input id="email" type="email" autocomplete="email" maxlength="120" required></label>
+      <label>Contact number<input id="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="e.g. 012 345 6789" required></label>
+      <label>Password<input id="password" type="password" autocomplete="new-password" maxlength="100" required><span class="muted" style="font-weight:500">At least 8 characters.</span></label>
+      <p class="msg" id="u-msg" role="alert"></p>
+      <button class="btn go big block">Create account</button>
+      <p class="small muted center">By creating an account you agree to our <a href="/terms">terms and conditions</a>.</p>
+    </form>
+  </div>
+</main>
+<script>
+const q = new URLSearchParams(location.search);
+// Only ever go back to a page of this shop.
+const next = /^\/[a-z]/.test(q.get('next') || '') ? q.get('next') : '/account';
+function tab(up) {
+  $('in').hidden = up; $('up').hidden = !up;
+  $('t-in').ariaSelected = String(!up); $('t-up').ariaSelected = String(up);
+  $('h').textContent = up ? 'Create your account' : 'Sign in';
+}
+$('t-in').onclick = () => tab(false); $('t-up').onclick = () => tab(true);
+if (q.get('new') || next.startsWith('/checkout')) tab(true);
+if (next.startsWith('/checkout')) $('lead').textContent = 'Create an account or sign in to check out. Your cart and designs come with you.';
+shop.boot.then((c) => { if (c.user && !c.user.guest) location.replace(next); });
+function wire(form, msg, path, body) {
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault(); msg.classList.remove('show');
+    form.querySelectorAll('.bad').forEach((n) => n.classList.remove('bad'));
+    const btn = form.querySelector('button'); btn.disabled = true;
+    try { await shop.api(path, body()); location.replace(next); }
+    catch (err) { shop.show(msg, err.message); btn.disabled = false; if (err.field && $(err.field)) { $(err.field).classList.add('bad'); $(err.field).focus(); } }
+  });
+}
+wire($('in'), $('i-msg'), '/api/login', () => ({ email: $('i-email').value, password: $('i-password').value }));
+wire($('up'), $('u-msg'), '/api/signup', () => ({ name: $('name').value, email: $('email').value, phone: $('phone').value, password: $('password').value }));
+</script>
+<footer class="foot"><div><b>Aramega Textile Sdn Bhd</b><br>Mockups are made by AI to help you share your idea. Final artwork, size and colours are confirmed by Aramega before production.</div>
+<nav aria-label="Footer"><a href="/keychain">Prices</a><a href="/contact">Contact us</a><a href="/terms">Terms and conditions</a><a href="/account">My account</a><a data-wa href="https://wa.me/60122385365" target="_blank" rel="noopener">WhatsApp</a></nav></footer>
+</body>
+</html>

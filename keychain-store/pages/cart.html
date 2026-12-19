@@ -1,0 +1,50 @@
+<!-- title: Your cart · Aramega Acrylic Keychains | desc: Review the keychains and extras in your cart before checking out. -->
+<main class="page">
+  <div class="head"><h1>Your cart</h1></div>
+  <div id="empty" class="panel gate" hidden><b>Your cart is empty</b><p class="muted">Design a keychain, then choose a size and quantity.</p><a class="btn go" href="/design">Start designing</a></div>
+  <div class="cols" id="cols" hidden>
+    <div class="panel" id="lines"></div>
+    <div class="panel summary">
+      <h2>Summary</h2>
+      <div class="sum"><div><span>Subtotal</span><b id="sub"></b></div><div class="muted small"><span id="shipnote"></span></div></div>
+      <p class="msg" id="msg" role="alert"></p>
+      <a class="btn go big block" href="/checkout">Check out</a>
+      <a class="btn ghost block" href="/design" style="margin-top:8px">Design another keychain</a>
+    </div>
+  </div>
+</main>
+<script>
+// One cart line. Keychains can change size and quantity; packs of changes can change quantity.
+function lineRow(l, c, update) {
+  const pic = l.designId ? el('img', { className: 'pic', src: '/img/' + l.designId + '.jpg', alt: '' }) : el('div', { className: 'pic txt', textContent: '+' + l.n });
+  const ctl = el('div', { className: 'ctl' });
+  if (l.kind === 'keychain') {
+    const size = el('select', { ariaLabel: 'Size' }, ...c.sizes.map((s) => el('option', { value: s, textContent: s + ' cm', selected: s === l.size })));
+    const qty = el('input', { type: 'number', min: c.tiers[0], value: l.qty, inputMode: 'numeric', ariaLabel: 'Quantity' });
+    size.onchange = qty.onchange = () => update({ id: l.id, qty: qty.value, size: size.value });
+    ctl.append(size, qty);
+  } else if (l.kind === 'credits') {
+    const qty = el('input', { type: 'number', min: 1, max: 20, value: l.qty, inputMode: 'numeric', ariaLabel: 'Number of packs' });
+    qty.onchange = () => update({ id: l.id, qty: qty.value });
+    ctl.append(qty);
+  }
+  ctl.append(el('button', { className: 'linkbtn', type: 'button', textContent: 'Remove', onclick: () => update({ id: l.id, remove: true }) }),
+    el('div', { className: 'price' }, shop.money(l.total), l.qty > 1 ? el('small', { textContent: shop.money(l.unit) + ' each' }) : null));
+  return el('div', { className: 'cline' }, pic, el('div', {}, el('h3', { textContent: l.kind === 'keychain' ? 'Acrylic keychain' : l.title }), l.idea ? el('p', { className: 'idea', textContent: l.idea }) : null, ctl));
+}
+shop.boot.then(async (c) => {
+  function draw(cart) {
+    $('empty').hidden = !!cart.lines.length; $('cols').hidden = !cart.lines.length;
+    $('cartn').textContent = cart.lines.length; $('cartn').hidden = !cart.lines.length;
+    $('lines').replaceChildren(...cart.lines.map((l) => lineRow(l, c, update)));
+    $('sub').textContent = shop.money(cart.subtotal);
+    $('shipnote').textContent = cart.physical ? 'Delivery is added at checkout: ' + shop.money(c.shipWest) + ' Peninsular, ' + shop.money(c.shipEast) + ' Sabah, Sarawak and Labuan, or free self pickup.' : 'Nothing to deliver: these items are added to your account straight after payment.';
+  }
+  async function update(body) {
+    $('msg').classList.remove('show');
+    try { draw(await shop.api('/api/cart/update', body)); }
+    catch (e) { shop.show($('msg'), e.message); draw(await shop.api('/api/cart')); }
+  }
+  draw(await shop.api('/api/cart'));
+});
+</script>

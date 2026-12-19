@@ -1,0 +1,181 @@
+<!-- title: Design your acrylic keychain · Aramega | desc: Describe your idea and see a mockup of your custom acrylic keychain in under a minute. Change it until it is right, then order it. -->
+<script src="/ideas.js"></script>
+<main class="studio">
+  <form id="f" novalidate>
+    <div class="intro">
+      <h1>Design your keychain. <em>Describe it, see it.</em></h1>
+      <p>Tell us your idea and see a mockup in under a minute. Your first design is free.</p>
+    </div>
+    <div class="step">
+      <div class="ideahead">
+        <label class="q" for="idea">What should your keychain look like?</label>
+        <button class="rand" id="rand" type="button" aria-label="Fill in a random idea">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+          Random idea
+        </button>
+      </div>
+      <textarea id="idea" maxlength="500" placeholder="Example: A chubby orange cat holding a cup of bubble tea, with the name 'Oyen' underneath."></textarea>
+      <p class="hint"><span>Say the character or object, the style, and any name or words.</span><span id="count">0/500</span></p>
+      <button class="btn go big block" id="go" type="submit">Show me my keychain</button>
+      <p class="msg" id="msg" role="alert"></p>
+      <p class="note" id="quota"></p>
+    </div>
+  </form>
+
+  <section class="result empty" id="result">
+    <div class="placeholder">
+      <svg viewBox="0 0 60 60" fill="none" stroke="#12140f" stroke-width="1.600" stroke-linejoin="round" aria-hidden="true"><circle cx="30" cy="9" r="6"/><path d="M30 15v5"/><path d="M26 22a4 4 0 0 1 8 0v2c9 1 16 8 16 16 0 9-9 16-20 16S10 49 10 40c0-8 7-15 16-16z" fill="#fff" stroke-dasharray="4 3"/></svg>
+      <b>Your keychain will appear here</b>
+      <span>Describe your idea, then press the green button.</span>
+    </div>
+    <div class="live">
+    <h2>Your keychain</h2>
+    <p id="rs" aria-live="polite"></p>
+    <span class="turns" id="turns" hidden></span>
+    <div class="frame" id="frame"></div>
+    <div class="acts" id="acts" hidden>
+      <a class="btn go big block" id="order">Order this keychain</a>
+      <div class="outbox" id="outbox" hidden>
+        <h3>You have used all your changes</h3>
+        <p>Happy with this design? Order it above. Want to keep refining? Get more changes:</p>
+        <div class="packs" id="packs"></div>
+      </div>
+      <form class="tweak" id="tweak" novalidate>
+        <label for="change">Almost right? Change one small thing</label>
+        <p>The rest of the design stays the same. Example: "make the cat grey" or "change the name to Mimi".</p>
+        <div class="line"><input id="change" maxlength="300" placeholder="What should change?" autocomplete="off"><button class="btn go" id="apply" type="submit">Apply</button></div>
+        <p class="msg" id="tmsg" role="alert"></p>
+      </form>
+      <div class="row" id="more">
+        <button class="btn ghost" id="again" type="button">Try another version</button>
+        <a class="btn ghost" id="dl">Free download</a>
+      </div>
+      <div class="hdrow">
+        <button class="btn dark block" id="hd" type="button"></button>
+        <small id="hdnote">The free download carries the Aramega watermark.</small>
+      </div>
+      <a class="walink" id="wa" target="_blank" rel="noopener">Have a question? Ask us on WhatsApp</a>
+    </div>
+    </div>
+  </section>
+</main>
+<script>
+const WAITS = ['Reading your idea…', 'Sketching the artwork…', 'Adding colour…', 'Cutting the acrylic shape…', 'Adding the finishing touches…', 'Almost there…'];
+let current = null, credits = null, firstFree = true; // current = the design on screen
+const idea = $('idea'), count = () => ($('count').textContent = idea.value.length + '/500');
+idea.addEventListener('input', count);
+$('rand').addEventListener('click', (e) => {
+  idea.value = randomIdea(); count();
+  idea.classList.remove('flash'); void idea.offsetWidth; idea.classList.add('flash');
+  e.currentTarget.classList.toggle('spin');
+});
+
+// Watermark: every picture the customer sees, downloads free or shares has ARAMEGA across it.
+// The clean picture is kept for production in the back end, and for the paid Full HD download.
+async function watermark(b64, mime) {
+  const img = new Image(); img.src = 'data:' + mime + ';base64,' + b64; await img.decode();
+  await document.fonts.load('800 48px Rubik').catch(() => {});
+  const w = img.naturalWidth || 1024, h = img.naturalHeight || 1024;
+  const c = el('canvas', { width: w, height: h }), x = c.getContext('2d'), u = w / 1024;
+  x.fillStyle = '#fff'; x.fillRect(0, 0, w, h);
+  x.drawImage(img, 0, 0, w, h);
+  x.translate(w / 2, h / 2); x.rotate(-Math.PI / 4);
+  x.font = `800 ${Math.round(46 * u)}px Rubik, system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = 'rgba(255,255,255,.3)'; x.strokeStyle = 'rgba(18,20,15,.07)'; x.lineWidth = 1.5 * u;
+  const stepX = 330 * u, stepY = 120 * u, reach = Math.hypot(w, h) / 2;
+  for (let row = -Math.ceil(reach / stepY), y; (y = row * stepY) <= reach; row++)
+    for (let tx = -reach - (row % 2 ? stepX / 2 : 0); tx <= reach + stepX; tx += stepX) { x.strokeText('ARAMEGA', tx, y); x.fillText('ARAMEGA', tx, y); }
+  return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('Could not prepare the picture. Please try again.'))), 'image/jpeg', 0.9));
+}
+
+let timer;
+function waiting() {
+  let i = 0;
+  const line = el('span', { textContent: WAITS[0] });
+  $('frame').replaceChildren(el('div', { className: 'wait' }, el('div', { className: 'dots' }, el('i'), el('i'), el('i')), el('div', {}, line, el('small', { textContent: 'Usually 30 to 60 seconds. Please keep this page open.' }))));
+  clearInterval(timer);
+  timer = setInterval(() => { i = Math.min(i + 1, WAITS.length - 1); line.textContent = WAITS[i]; }, 7000);
+}
+
+// How many changes are left, and what to offer when there are none.
+function showTurns() {
+  const t = $('turns'), out = !firstFree && credits === 0;
+  if (credits == null) return;
+  t.hidden = false; t.classList.toggle('none', out);
+  t.textContent = out ? 'No changes left' : credits + (credits === 1 ? ' change left' : ' changes left');
+  $('quota').textContent = firstFree ? 'Your first design is free, with ' + credits + ' free changes after it.' : out ? 'You have used all your changes. Order your design, or get more changes.' : 'A new prompt or a change uses 1 of your ' + credits + ' changes.';
+  $('outbox').hidden = !out;
+  $('tweak').hidden = $('again').hidden = out;
+}
+
+function showDesign(d, url) {
+  current = { ...d, url };
+  $('result').classList.remove('empty');
+  $('frame').replaceChildren(el('img', { src: url, alt: 'Mockup of your acrylic keychain' }));
+  $('acts').hidden = false;
+  $('order').href = '/keychain?d=' + d.id;
+  $('dl').href = url; $('dl').download = 'aramega-keychain-' + d.id + '.jpg';
+  $('hd').textContent = d.hd ? 'Download Full HD, no watermark' : 'Full HD, no watermark · ' + shop.money(shop.cfg.hdPrice);
+  $('hdnote').textContent = d.hd ? 'You own the Full HD file for this design.' : 'The free download carries the Aramega watermark.';
+  $('wa').href = shop.wa(['Hi Aramega, I have a question about this acrylic keychain design.', 'Design: ' + d.share, 'Idea: ' + d.idea, ...(d.changes || []).map((c) => 'Changed: ' + c)].join('\n'));
+  $('change').value = '';
+  $('rs').textContent = 'Like it? Order it. Almost right? Change one small thing below.';
+  history.replaceState(null, '', '/design?d=' + d.id);
+  showTurns();
+}
+
+// change = undefined: new design from the description. change = text: edit the design on screen.
+async function run(change) {
+  const editing = typeof change === 'string';
+  const msg = editing ? $('tmsg') : $('msg'), go = $('go'), apply = $('apply');
+  $('msg').classList.remove('show'); $('tmsg').classList.remove('show');
+  const text = idea.value.trim();
+  if (!editing && text.length < 5) { shop.show(msg, 'Please describe your idea first, or tap Random idea.'); idea.focus(); return; }
+  if (editing && change.length < 3) { shop.show(msg, 'Please say what you would like to change.'); $('change').focus(); return; }
+  go.disabled = apply.disabled = $('again').disabled = true; go.textContent = 'Designing…';
+  const before = $('frame').firstChild, hadDesign = !!current;
+  $('result').classList.remove('empty'); $('acts').hidden = true;
+  $('rs').textContent = editing ? 'Making your change.' : 'Working on it.';
+  waiting();
+  if (innerWidth < 940) $('result').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  try {
+    const data = await shop.api(editing ? '/api/adjust' : '/api/generate', editing ? { id: current.id, change } : { idea: text });
+    const d = data.design, marked = await watermark(d.b64, d.mime); delete d.b64;
+    if (current?.blob) URL.revokeObjectURL(current.url);
+    const url = URL.createObjectURL(marked);
+    await fetch('/api/wm/' + d.id, { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: marked }).catch(() => {});
+    credits = data.credits; firstFree = false;
+    showDesign(d, url); current.blob = true;
+  } catch (err) {
+    if (hadDesign && before) { $('frame').replaceChildren(before); $('acts').hidden = false; $('rs').textContent = 'Your design is unchanged.'; }
+    else $('result').classList.add('empty');
+    if (err.out) { credits = 0; firstFree = false; showTurns(); if (hadDesign) $('outbox').scrollIntoView({ block: 'center', behavior: 'smooth' }); else shop.show(msg, 'You have used all your changes. Open one of your designs in My account to order it, or get more changes there.'); }
+    else { shop.show(msg, err.message); msg.scrollIntoView({ block: 'center' }); }
+  } finally {
+    clearInterval(timer);
+    go.disabled = apply.disabled = $('again').disabled = false; go.textContent = 'Show me my keychain';
+  }
+}
+$('f').addEventListener('submit', (e) => { e.preventDefault(); run(); });
+$('again').addEventListener('click', () => { if (current && !idea.value.trim()) idea.value = current.idea; run(); });
+$('tweak').addEventListener('submit', (e) => { e.preventDefault(); run($('change').value.trim()); });
+$('hd').addEventListener('click', async (e) => {
+  if (current.hd) return shop.downloadHd(current.id, e.currentTarget);
+  try { await shop.buyNow({ kind: 'hd', designId: current.id }, '/design?d=' + current.id); } catch (err) { alert(err.message); }
+});
+
+shop.boot.then(async (c) => {
+  credits = c.user ? c.user.credits : c.freeChanges; firstFree = c.user ? c.user.firstFree : true;
+  $('packs').replaceChildren(...c.packs.map((p) => el('button', { className: 'btn', type: 'button', onclick: () => shop.buyNow({ kind: 'credits', n: p.n }, current ? '/design?d=' + current.id : '/design').catch((e) => alert(e.message)) }, el('span', { textContent: p.n + ' more changes' }), el('small', { textContent: shop.money(p.price) }))));
+  showTurns(); $('turns').hidden = true;
+  const q = new URLSearchParams(location.search);
+  if (q.get('d')) {
+    try { const { design } = await shop.api('/api/design/' + q.get('d')); idea.value = design.idea; count(); showDesign(design, design.img); }
+    catch { history.replaceState(null, '', '/design'); }
+  } else if (q.get('idea')) {
+    idea.value = q.get('idea').slice(0, 500); count();
+    history.replaceState(null, '', '/design');
+    if (q.get('go')) run();
+  }
+});
+</script>

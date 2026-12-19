@@ -1,0 +1,36 @@
+<!-- title: Payment · Aramega Acrylic Keychains | desc: Pay for your keychain order. -->
+<main class="page tiny">
+  <div class="head center"><h1>Payment</h1><p class="lead" id="lead"></p></div>
+  <form class="panel" id="f" hidden>
+    <p class="okmsg" id="testnote">Test payment page. This stands in for the real payment gateway: no money is taken and no card or bank details are asked for.</p>
+    <div class="sum" style="margin-bottom:16px"><div><span>Order</span><b id="no"></b></div><div class="big"><span>To pay</span><span id="total"></span></div></div>
+    <fieldset class="choice" aria-label="Payment method">
+      <label><input type="radio" name="method" value="fpx" checked><span>Online banking (FPX)</span></label>
+      <label><input type="radio" name="method" value="card"><span>Credit or debit card</span></label>
+      <label><input type="radio" name="method" value="ewallet"><span>E-wallet</span></label>
+    </fieldset>
+    <p class="msg" id="msg" role="alert"></p>
+    <button class="btn go big block" id="go" style="margin-top:16px"></button>
+    <button class="linkbtn" id="fail" type="button" style="display:block;margin:10px auto 0">Simulate a declined payment</button>
+  </form>
+</main>
+<script>
+shop.boot.then(async (c) => {
+  if (!c.user || c.user.guest) return shop.toLogin();
+  const no = new URLSearchParams(location.search).get('no') || '';
+  let order;
+  try { ({ order } = await shop.api('/api/order/' + no)); } catch { return location.replace('/account'); }
+  if (order.status !== 'pending') return location.replace('/order?no=' + order.no);
+  $('no').textContent = order.no; $('total').textContent = shop.money(order.total);
+  $('go').textContent = 'Pay ' + shop.money(order.total) + (c.testPay ? ' (test)' : '');
+  if (!c.testPay) { $('testnote').textContent = 'Online payment is not connected yet. Please message us on WhatsApp to pay for this order.'; $('go').hidden = $('fail').hidden = true; }
+  $('f').hidden = false;
+  async function pay(outcome) {
+    $('msg').classList.remove('show'); $('go').disabled = true;
+    try { await shop.api('/api/pay', { no: order.no, method: document.querySelector('[name=method]:checked').value, outcome }); location.href = '/order?no=' + order.no + '&paid=1'; }
+    catch (err) { shop.show($('msg'), err.message); $('go').disabled = false; }
+  }
+  $('f').addEventListener('submit', (e) => { e.preventDefault(); pay('success'); });
+  $('fail').addEventListener('click', () => pay('fail'));
+});
+</script>
