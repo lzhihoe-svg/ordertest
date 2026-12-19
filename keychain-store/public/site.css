@@ -278,10 +278,11 @@ textarea.flash{animation:flash .8s var(--ease)}
 .chosen{display:flex;gap:14px;align-items:center;margin-top:20px;padding:10px;border-radius:22px;background:var(--surface)}
 .chosen img{width:76px;height:76px;object-fit:contain;border-radius:14px;background:var(--tile);flex:none}
 .chosen p{font-size:14px;color:var(--muted);overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
-.picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
-.picker button{padding:0;border:0;border-radius:16px;background:var(--tile);cursor:pointer;overflow:hidden;aspect-ratio:1}
-.picker button:hover,.picker button.on{box-shadow:0 0 0 2.5px var(--paper),0 0 0 4.5px var(--ink)}
-.picker img{width:100%;height:100%;object-fit:contain}
+.picker{display:flex;gap:14px}
+.picker button{padding:0;border:0;background:none;cursor:pointer;width:104px;display:grid;gap:8px;font:500 13px var(--body);color:var(--muted);text-align:center}
+.picker button:hover img,.picker button.on img{box-shadow:0 0 0 2.5px var(--paper),0 0 0 4.5px var(--ink)}
+.picker button.on{color:var(--ink)}
+.picker img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:18px;background:var(--tile)}
 .specs{margin:0;padding:0;list-style:none;display:grid;gap:0 40px}
 .specs li{display:grid;grid-template-columns:128px minmax(0,1fr);gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
 .specs li b{color:var(--muted);font-weight:500}

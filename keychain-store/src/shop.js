@@ -354,7 +354,7 @@ async function password(c, b) {
 const bump = (c, key) => c.q('INSERT INTO counters(k, n) VALUES(?, 1) ON CONFLICT(k) DO UPDATE SET n = n + 1', key);
 const count = async (c, key) => (await c.one('SELECT n FROM counters WHERE k = ?', key))?.n || 0;
 
-const designOut = (d, origin) => ({ id: d.id, idea: d.idea, changes: parse(d.changes, []), hd: !!d.hd, created: d.created, img: `/img/${d.id}.jpg`, share: `${origin}/d/${d.id}` });
+const designOut = (d, origin) => ({ id: d.id, idea: d.idea, changes: parse(d.changes, []), hd: !!d.hd, ready: String(d.parent || '').startsWith('ready:'), created: d.created, img: `/img/${d.id}.jpg`, share: `${origin}/d/${d.id}` });
 
 // One picture: a new design (change = null) or a change to an existing one.
 // The first picture is free. After that every new prompt or change uses one of the customer's changes.

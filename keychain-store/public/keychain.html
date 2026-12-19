@@ -112,9 +112,14 @@ shop.boot.then(async (c) => {
   if (q.get('ready')) { try { want = (await shop.api('/api/ready', { slug: q.get('ready') })).design.id; history.replaceState(null, '', '/keychain?d=' + want); } catch (err) { shop.show($('msg'), err.message); } }
   const { designs } = await shop.api('/api/designs').catch(() => ({ designs: [] }));
   const picked = designs.find((d) => d.id === want);
-  if (designs.length > 1 || (designs.length && !picked)) {
+  // Only two choices are ever offered: the AI design the customer settled on, and the last ready-made one they opened.
+  let last = {}; try { last = JSON.parse(localStorage.getItem('ks.last')) || {}; } catch {}
+  if (picked) { last[picked.ready ? 'ready' : 'ai'] = picked.id; try { localStorage.setItem('ks.last', JSON.stringify(last)); } catch {} }
+  const one = (ready) => designs.find((d) => d.ready === ready && d.id === last[ready ? 'ready' : 'ai']) || designs.find((d) => d.ready === ready);
+  const offer = [one(false), one(true)].filter(Boolean);
+  if (offer.length) {
     $('pickwrap').hidden = false;
-    $('picker').replaceChildren(...designs.slice(0, 12).map((d) => { const b = el('button', { type: 'button', title: d.idea, onclick: () => choose(d) }, el('img', { src: d.img, alt: d.idea, loading: 'lazy' })); b.dataset.id = d.id; return b; }));
+    $('picker').replaceChildren(...offer.map((d) => { const b = el('button', { type: 'button', title: d.idea, onclick: () => choose(d) }, el('img', { src: d.img, alt: d.idea, loading: 'lazy' }), el('span', { textContent: d.ready ? 'Ready-made' : 'AI generated' })); b.dataset.id = d.id; return b; }));
   }
   if (picked) choose(picked);
   else { $('add').hidden = true; $('start').hidden = false; $('calcnote').textContent = designs.length ? 'Choose a design above, or make a new one.' : 'Designing is free. You only pay when you order.'; }
