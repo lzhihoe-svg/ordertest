@@ -3,38 +3,46 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#c1e788">
+<meta name="theme-color" content="#f1eefa">
 <title>Design your acrylic keychain · Aramega</title>
 <meta name="description" content="Describe your idea and see a mockup of your custom acrylic keychain in under a minute. Change it until it is right, then order it.">
 <link rel="icon" href="/favicon.png">
-<link rel="preload" href="/fonts/rubik.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site.css">
 <script src="/site.js"></script>
 </head>
 <body>
+<!--
+THESIS: One sentence becomes one keychain. The site shows keychain pictures beside the sentences that describe them, and refuses the feature-list shop page: no step cards, no price table up front.
+OWN-WORLD: Lilac-haze ground, deep violet ink, white rounded picture tiles, pill controls. The logo lime appears only on the main action. Bricolage Grotesque display, Figtree text. A dark message bubble carries the typed sentence.
+STORY: The visitor sees a keychain and the sentence behind it, understands they can type their own, and taps Design yours.
+FIRST VIEWPORT: Large display line and one lime button on the left; a big square keychain picture on the right with the typed sentence overlapping its lower corner. On phones the picture leads.
+FORM: The Gallery, first on the list. Seed 79889778.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+-->
 <div class="banner" id="testbanner" hidden></div>
 <header class="bar"><div class="bar-in">
-  <a class="brand" href="/"><img src="/logo.png" alt="Aramega" width="44" height="44"><div><b>Aramega</b><span>Acrylic Keychains</span></div></a>
-  <nav class="nav" aria-label="Main"><a href="/design" aria-current="page">Design yours</a><a href="/keychain">Keychain and prices</a><a href="/contact">Contact us</a></nav>
-  <div class="bar-acts"><a class="btn ghost sm keep" id="acct" href="/login"><span>Sign in</span></a><a class="btn ghost sm keep cartbtn" href="/cart" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.5l2.2 11h10.6L20.5 7H7"/><circle cx="9.5" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg><span>Cart</span><b id="cartn" hidden>0</b></a></div>
+  <a class="brand" href="/"><img src="/logo.png" alt="" width="40" height="40"><b>Aramega</b></a>
+  <nav class="nav" aria-label="Main"><a href="/design" aria-current="page">Design</a><a href="/keychain">Prices</a><a href="/contact">Contact</a></nav>
+  <div class="bar-acts"><a class="btn ghost sm" id="acct" href="/login" aria-label="Sign in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c.8-3.6 3.5-5.4 7-5.4s6.200 1.800 7 5.400"/></svg><span>Sign in</span></a><a class="btn ghost sm cartbtn" href="/cart" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.5l2.2 11h10.6L20.5 7H7"/><circle cx="9.5" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg><span>Cart</span><b id="cartn" hidden>0</b></a></div>
 </div></header>
 <script src="/ideas.js"></script>
 <main class="studio">
   <form id="f" novalidate>
     <div class="intro">
-      <h1>Design your keychain. <em>Describe it, see it.</em></h1>
-      <p>Tell us your idea and see a mockup in under a minute. Your first design is free.</p>
+      <h1>What should your keychain look like?</h1>
+      <p>Describe it in a sentence. You will see it in about a minute.</p>
     </div>
     <div class="step">
       <div class="ideahead">
-        <label class="q" for="idea">What should your keychain look like?</label>
+        <label class="q" for="idea">Your idea</label>
         <button class="rand" id="rand" type="button" aria-label="Fill in a random idea">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
           Random idea
         </button>
       </div>
       <textarea id="idea" maxlength="500" placeholder="Example: A chubby orange cat holding a cup of bubble tea, with the name 'Oyen' underneath."></textarea>
-      <p class="hint"><span>Say the character or object, the style, and any name or words.</span><span id="count">0/500</span></p>
+      <p class="hint"><span>Say what it shows, plus any name or words.</span><span id="count">0/500</span></p>
       <button class="btn go big block" id="go" type="submit">Show me my keychain</button>
       <p class="msg" id="msg" role="alert"></p>
       <p class="note" id="quota"></p>
@@ -43,9 +51,8 @@
 
   <section class="result empty" id="result">
     <div class="placeholder">
-      <svg viewBox="0 0 60 60" fill="none" stroke="#12140f" stroke-width="1.600" stroke-linejoin="round" aria-hidden="true"><circle cx="30" cy="9" r="6"/><path d="M30 15v5"/><path d="M26 22a4 4 0 0 1 8 0v2c9 1 16 8 16 16 0 9-9 16-20 16S10 49 10 40c0-8 7-15 16-16z" fill="#fff" stroke-dasharray="4 3"/></svg>
-      <b>Your keychain will appear here</b>
-      <span>Describe your idea, then press the green button.</span>
+      <img src="/photos/mimi.jpg" alt="" width="1024" height="1024">
+      <p><b>Yours will appear here</b>Type your idea, then press the green button.</p>
     </div>
     <div class="live">
     <h2>Your keychain</h2>
@@ -62,7 +69,7 @@
       <form class="tweak" id="tweak" novalidate>
         <label for="change">Almost right? Change one small thing</label>
         <p>The rest of the design stays the same. Example: "make the cat grey" or "change the name to Mimi".</p>
-        <div class="line"><input id="change" maxlength="300" placeholder="What should change?" autocomplete="off"><button class="btn go" id="apply" type="submit">Apply</button></div>
+        <div class="line"><input id="change" maxlength="300" placeholder="What should change?" autocomplete="off"><button class="btn dark" id="apply" type="submit">Apply</button></div>
         <p class="msg" id="tmsg" role="alert"></p>
       </form>
       <div class="row" id="more">
@@ -70,7 +77,7 @@
         <a class="btn ghost" id="dl">Free download</a>
       </div>
       <div class="hdrow">
-        <button class="btn dark block" id="hd" type="button"></button>
+        <button class="btn block" id="hd" type="button"></button>
         <small id="hdnote">The free download carries the Aramega watermark.</small>
       </div>
       <a class="walink" id="wa" target="_blank" rel="noopener">Have a question? Ask us on WhatsApp</a>
@@ -93,13 +100,13 @@ $('rand').addEventListener('click', (e) => {
 // The clean picture is kept for production in the back end, and for the paid Full HD download.
 async function watermark(b64, mime) {
   const img = new Image(); img.src = 'data:' + mime + ';base64,' + b64; await img.decode();
-  await document.fonts.load('800 48px Rubik').catch(() => {});
+  await document.fonts.load('800 48px "Bricolage Grotesque"').catch(() => {});
   const w = img.naturalWidth || 1024, h = img.naturalHeight || 1024;
   const c = el('canvas', { width: w, height: h }), x = c.getContext('2d'), u = w / 1024;
   x.fillStyle = '#fff'; x.fillRect(0, 0, w, h);
   x.drawImage(img, 0, 0, w, h);
   x.translate(w / 2, h / 2); x.rotate(-Math.PI / 4);
-  x.font = `800 ${Math.round(46 * u)}px Rubik, system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = `800 ${Math.round(46 * u)}px "Bricolage Grotesque", system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.fillStyle = 'rgba(255,255,255,.3)'; x.strokeStyle = 'rgba(18,20,15,.07)'; x.lineWidth = 1.5 * u;
   const stepX = 330 * u, stepY = 120 * u, reach = Math.hypot(w, h) / 2;
   for (let row = -Math.ceil(reach / stepY), y; (y = row * stepY) <= reach; row++)
@@ -198,7 +205,7 @@ shop.boot.then(async (c) => {
   }
 });
 </script>
-<footer class="foot"><div><b>Aramega Textile Sdn Bhd</b><br>Mockups are made by AI to help you share your idea. Final artwork, size and colours are confirmed by Aramega before production.</div>
-<nav aria-label="Footer"><a href="/keychain">Prices</a><a href="/contact">Contact us</a><a href="/terms">Terms and conditions</a><a href="/account">My account</a><a data-wa href="https://wa.me/60122385365" target="_blank" rel="noopener">WhatsApp</a></nav></footer>
+<footer class="foot"><div>Aramega Textile Sdn Bhd. Pictures on this site are mockups from our designer. We confirm the final artwork with you before making it.</div>
+<nav aria-label="Footer"><a href="/keychain">Prices</a><a href="/contact">Contact us</a><a href="/terms">Terms</a><a href="/account">My account</a><a data-wa href="https://wa.me/60122385365" target="_blank" rel="noopener">WhatsApp</a></nav></footer>
 </body>
 </html>

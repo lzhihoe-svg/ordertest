@@ -1,0 +1,44 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+People in Malaysia who want a few custom acrylic keychains for themselves, as gifts, for a pet, a couple or a small occasion. Mostly on a phone, not designers, often arriving from WhatsApp or social media. Bulk buyers (schools, companies, events, weddings) are welcome but are not the focus. (Confirmed by the owner: "Everyone, small orders first".)
+
+## Product Purpose
+A shop where a customer types an idea, sees a photo-style mockup of their own acrylic keychain in under a minute, changes it until it is right, and orders it. Success is a visitor who tries one idea, likes what they see and checks out.
+
+## Positioning
+You do not need artwork or a designer: you describe the keychain in plain words and see it before paying. Made by Aramega Textile Sdn Bhd, which prints and delivers it.
+
+## Operating Context
+- The first design is free, then 5 free changes; more changes are sold in packs.
+- The watermarked download is free; the Full HD file without watermark is paid.
+- Keychains are priced by size (longest side) and quantity; courier or free self pickup.
+- WhatsApp is the main support channel.
+- Staff use a PIN-protected back end at /admin (orders, print files, customers, messages, prices).
+
+## Capabilities and Constraints
+- Cloudflare Worker with static pages built from `pages/` by `build.js`; no framework.
+- Design rules (prompts, flag rule, watermark) are carried over from the Aramega Acrylic Studio and must not change with the look.
+- Payment is a mock until a gateway is connected. Prices are placeholders set in /admin/settings.
+- Keychain only (no medals on this site).
+
+## Brand Commitments
+- Name: Aramega. The Aramega logo (lime tee with ink outline and pink corner) stays.
+- The site's palette is free: it does not have to be lime green (owner: "Keep the logo, free the colours").
+- Owner's words for the feel: user friendly, welcoming, modern, 2026, calm; not ugly, not a wall of information; real keychain pictures, not illustrations.
+
+## Evidence on Hand
+- Photo-style keychain mockups made by Aramega's own generator, in `public/photos/`. The owner approved using them until photos of real finished keychains are supplied.
+- No testimonials, customer counts, reviews or press exist: none may be invented.
+
+## Product Principles
+1. One thing at a time: each screen asks the customer for a single decision.
+2. Show the keychain, not a description of it.
+3. Free to try is the invitation; prices appear when the customer is choosing what to buy.
+4. Plain words a first-time buyer understands.

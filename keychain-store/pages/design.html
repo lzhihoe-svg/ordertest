@@ -3,19 +3,19 @@
 <main class="studio">
   <form id="f" novalidate>
     <div class="intro">
-      <h1>Design your keychain. <em>Describe it, see it.</em></h1>
-      <p>Tell us your idea and see a mockup in under a minute. Your first design is free.</p>
+      <h1>What should your keychain look like?</h1>
+      <p>Describe it in a sentence. You will see it in about a minute.</p>
     </div>
     <div class="step">
       <div class="ideahead">
-        <label class="q" for="idea">What should your keychain look like?</label>
+        <label class="q" for="idea">Your idea</label>
         <button class="rand" id="rand" type="button" aria-label="Fill in a random idea">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
           Random idea
         </button>
       </div>
       <textarea id="idea" maxlength="500" placeholder="Example: A chubby orange cat holding a cup of bubble tea, with the name 'Oyen' underneath."></textarea>
-      <p class="hint"><span>Say the character or object, the style, and any name or words.</span><span id="count">0/500</span></p>
+      <p class="hint"><span>Say what it shows, plus any name or words.</span><span id="count">0/500</span></p>
       <button class="btn go big block" id="go" type="submit">Show me my keychain</button>
       <p class="msg" id="msg" role="alert"></p>
       <p class="note" id="quota"></p>
@@ -24,9 +24,8 @@
 
   <section class="result empty" id="result">
     <div class="placeholder">
-      <svg viewBox="0 0 60 60" fill="none" stroke="#12140f" stroke-width="1.600" stroke-linejoin="round" aria-hidden="true"><circle cx="30" cy="9" r="6"/><path d="M30 15v5"/><path d="M26 22a4 4 0 0 1 8 0v2c9 1 16 8 16 16 0 9-9 16-20 16S10 49 10 40c0-8 7-15 16-16z" fill="#fff" stroke-dasharray="4 3"/></svg>
-      <b>Your keychain will appear here</b>
-      <span>Describe your idea, then press the green button.</span>
+      <img src="/photos/mimi.jpg" alt="" width="1024" height="1024">
+      <p><b>Yours will appear here</b>Type your idea, then press the green button.</p>
     </div>
     <div class="live">
     <h2>Your keychain</h2>
@@ -43,7 +42,7 @@
       <form class="tweak" id="tweak" novalidate>
         <label for="change">Almost right? Change one small thing</label>
         <p>The rest of the design stays the same. Example: "make the cat grey" or "change the name to Mimi".</p>
-        <div class="line"><input id="change" maxlength="300" placeholder="What should change?" autocomplete="off"><button class="btn go" id="apply" type="submit">Apply</button></div>
+        <div class="line"><input id="change" maxlength="300" placeholder="What should change?" autocomplete="off"><button class="btn dark" id="apply" type="submit">Apply</button></div>
         <p class="msg" id="tmsg" role="alert"></p>
       </form>
       <div class="row" id="more">
@@ -51,7 +50,7 @@
         <a class="btn ghost" id="dl">Free download</a>
       </div>
       <div class="hdrow">
-        <button class="btn dark block" id="hd" type="button"></button>
+        <button class="btn block" id="hd" type="button"></button>
         <small id="hdnote">The free download carries the Aramega watermark.</small>
       </div>
       <a class="walink" id="wa" target="_blank" rel="noopener">Have a question? Ask us on WhatsApp</a>
@@ -74,13 +73,13 @@ $('rand').addEventListener('click', (e) => {
 // The clean picture is kept for production in the back end, and for the paid Full HD download.
 async function watermark(b64, mime) {
   const img = new Image(); img.src = 'data:' + mime + ';base64,' + b64; await img.decode();
-  await document.fonts.load('800 48px Rubik').catch(() => {});
+  await document.fonts.load('800 48px "Bricolage Grotesque"').catch(() => {});
   const w = img.naturalWidth || 1024, h = img.naturalHeight || 1024;
   const c = el('canvas', { width: w, height: h }), x = c.getContext('2d'), u = w / 1024;
   x.fillStyle = '#fff'; x.fillRect(0, 0, w, h);
   x.drawImage(img, 0, 0, w, h);
   x.translate(w / 2, h / 2); x.rotate(-Math.PI / 4);
-  x.font = `800 ${Math.round(46 * u)}px Rubik, system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = `800 ${Math.round(46 * u)}px "Bricolage Grotesque", system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.fillStyle = 'rgba(255,255,255,.3)'; x.strokeStyle = 'rgba(18,20,15,.07)'; x.lineWidth = 1.5 * u;
   const stepX = 330 * u, stepY = 120 * u, reach = Math.hypot(w, h) / 2;
   for (let row = -Math.ceil(reach / stepY), y; (y = row * stepY) <= reach; row++)

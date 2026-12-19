@@ -1,0 +1,345 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-19T19:18:35+00:00",
+  "title": "Design System: Aramega Keychain Store",
+  "extensions": {
+    "colorMeta": {
+      "lime": {
+        "role": "primary",
+        "displayName": "Logo Lime",
+        "canonical": "#c1e788",
+        "tonalRamp": [
+          "oklch(15% 0.13 128)",
+          "oklch(27% 0.13 128)",
+          "oklch(39% 0.13 128)",
+          "oklch(51% 0.13 128)",
+          "oklch(63% 0.13 128)",
+          "oklch(75% 0.13 128)",
+          "oklch(87% 0.13 128)",
+          "oklch(95% 0.13 128)"
+        ]
+      },
+      "ink": {
+        "role": "secondary",
+        "displayName": "Deep Violet Ink",
+        "canonical": "oklch(25% .055 292)",
+        "tonalRamp": [
+          "oklch(15% 0.055 292)",
+          "oklch(27% 0.055 292)",
+          "oklch(39% 0.055 292)",
+          "oklch(51% 0.055 292)",
+          "oklch(63% 0.055 292)",
+          "oklch(75% 0.055 292)",
+          "oklch(87% 0.055 292)",
+          "oklch(95% 0.055 292)"
+        ]
+      },
+      "forest": {
+        "role": "secondary",
+        "displayName": "Bright Violet",
+        "canonical": "oklch(40% .15 296)",
+        "tonalRamp": [
+          "oklch(15% 0.15 296)",
+          "oklch(27% 0.15 296)",
+          "oklch(39% 0.15 296)",
+          "oklch(51% 0.15 296)",
+          "oklch(63% 0.15 296)",
+          "oklch(75% 0.15 296)",
+          "oklch(87% 0.15 296)",
+          "oklch(95% 0.15 296)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Lilac Haze",
+        "canonical": "oklch(95.6% .022 296)",
+        "tonalRamp": [
+          "oklch(15% 0.022 296)",
+          "oklch(27% 0.022 296)",
+          "oklch(39% 0.022 296)",
+          "oklch(51% 0.022 296)",
+          "oklch(63% 0.022 296)",
+          "oklch(75% 0.022 296)",
+          "oklch(87% 0.022 296)",
+          "oklch(95% 0.022 296)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "White Tile",
+        "canonical": "oklch(99.2% .005 296)",
+        "tonalRamp": [
+          "oklch(15% 0.005 296)",
+          "oklch(27% 0.005 296)",
+          "oklch(39% 0.005 296)",
+          "oklch(51% 0.005 296)",
+          "oklch(63% 0.005 296)",
+          "oklch(75% 0.005 296)",
+          "oklch(87% 0.005 296)",
+          "oklch(95% 0.005 296)"
+        ]
+      },
+      "lilac": {
+        "role": "neutral",
+        "displayName": "Lilac",
+        "canonical": "oklch(90.5% .045 296)",
+        "tonalRamp": [
+          "oklch(15% 0.045 296)",
+          "oklch(27% 0.045 296)",
+          "oklch(39% 0.045 296)",
+          "oklch(51% 0.045 296)",
+          "oklch(63% 0.045 296)",
+          "oklch(75% 0.045 296)",
+          "oklch(87% 0.045 296)",
+          "oklch(95% 0.045 296)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted Violet",
+        "canonical": "oklch(45% .045 292)",
+        "tonalRamp": [
+          "oklch(15% 0.045 292)",
+          "oklch(27% 0.045 292)",
+          "oklch(39% 0.045 292)",
+          "oklch(51% 0.045 292)",
+          "oklch(63% 0.045 292)",
+          "oklch(75% 0.045 292)",
+          "oklch(87% 0.045 292)",
+          "oklch(95% 0.045 292)"
+        ]
+      },
+      "pink-wash": {
+        "role": "tertiary",
+        "displayName": "Pink Wash",
+        "canonical": "oklch(94.5% .04 350)",
+        "tonalRamp": [
+          "oklch(15% 0.04 350)",
+          "oklch(27% 0.04 350)",
+          "oklch(39% 0.04 350)",
+          "oklch(51% 0.04 350)",
+          "oklch(63% 0.04 350)",
+          "oklch(75% 0.04 350)",
+          "oklch(87% 0.04 350)",
+          "oklch(95% 0.04 350)"
+        ]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Danger",
+        "canonical": "oklch(45% .17 28)",
+        "tonalRamp": [
+          "oklch(15% 0.17 28)",
+          "oklch(27% 0.17 28)",
+          "oklch(39% 0.17 28)",
+          "oklch(51% 0.17 28)",
+          "oklch(63% 0.17 28)",
+          "oklch(75% 0.17 28)",
+          "oklch(87% 0.17 28)",
+          "oklch(95% 0.17 28)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Home hero line only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section openers and page titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Panel headings and in-panel prompts."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text and leads."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, hints, tags."
+      }
+    },
+    "shadows": [
+      {
+        "name": "lift",
+        "value": "0 1px 2px oklch(25% .055 292/.05),0 14px 34px -18px oklch(25% .055 292/.28)",
+        "purpose": "Floating things only: hero picture, message bubble, designer result panel, gallery tile hover."
+      },
+      {
+        "name": "go-hover-glow",
+        "value": "0 10px 22px -12px oklch(60% .16 128/.9)",
+        "purpose": "Lime glow under the main action on hover."
+      },
+      {
+        "name": "focus-ring",
+        "value": "0 0 0 4px oklch(90.5% .045 296)",
+        "purpose": "Field focus ring."
+      },
+      {
+        "name": "selected-ring",
+        "value": "0 0 0 2.5px oklch(95.6% .022 296),0 0 0 4.5px oklch(25% .055 292)",
+        "purpose": "Selected thumbnail or design."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.16,1,.3,1)",
+        "purpose": "The one easing for all transitions; 0.2s on controls, 0.5 to 0.9s on pictures."
+      },
+      {
+        "name": "arrive",
+        "value": "blur(16px) scale 1.05 to sharp, .9s",
+        "purpose": "A generated or hero picture arriving."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "all animation and transition off",
+        "purpose": "Honours prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone-bar",
+        "value": "720px"
+      },
+      {
+        "name": "gallery-3",
+        "value": "700px"
+      },
+      {
+        "name": "two-column",
+        "value": "900px"
+      },
+      {
+        "name": "designer-two-column",
+        "value": "940px"
+      },
+      {
+        "name": "gallery-4",
+        "value": "1000px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Main Action Button",
+      "kind": "button",
+      "refersTo": "button-go",
+      "description": "The one lime button on a screen: design, show, order, add to cart.",
+      "html": "<button class=\"ds-btn ds-btn-go\">Design yours, free</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border:1.5px solid var(--line-strong);border-radius:999px;background:var(--surface);color:var(--ink);font:650 16px/1.2 Figtree,system-ui,sans-serif;cursor:pointer;transition:background .2s var(--ease),border-color .2s var(--ease),transform .2s var(--ease),box-shadow .2s var(--ease)} .ds-btn:hover{border-color:var(--ink)} .ds-btn:active{transform:scale(.98)} .ds-btn:focus-visible{outline:3px solid var(--forest);outline-offset:3px} .ds-btn-go{min-height:58px;padding:0 30px;font-size:17.5px;font-weight:700;background:var(--lime);border-color:var(--lime)} .ds-btn-go:hover{background:var(--lime-lo);border-color:var(--lime-lo);box-shadow:0 10px 22px -12px oklch(60% .16 128/.9)}"
+    },
+    {
+      "name": "Dark Button",
+      "kind": "button",
+      "refersTo": "button-dark",
+      "description": "Supporting submit beside a field: Apply, Show me.",
+      "html": "<button class=\"ds-btn ds-btn-dark\">Apply</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border:1.5px solid var(--line-strong);border-radius:999px;background:var(--surface);color:var(--ink);font:650 16px/1.2 Figtree,system-ui,sans-serif;cursor:pointer;transition:background .2s var(--ease),border-color .2s var(--ease),transform .2s var(--ease),box-shadow .2s var(--ease)} .ds-btn:hover{border-color:var(--ink)} .ds-btn:active{transform:scale(.98)} .ds-btn:focus-visible{outline:3px solid var(--forest);outline-offset:3px} .ds-btn-dark{background:var(--ink);border-color:var(--ink);color:var(--surface)} .ds-btn-dark:hover{background:var(--forest);border-color:var(--forest)}"
+    },
+    {
+      "name": "Outlined Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Default pill for secondary actions such as the Full HD download.",
+      "html": "<button class=\"ds-btn\">Try another version</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border:1.5px solid var(--line-strong);border-radius:999px;background:var(--surface);color:var(--ink);font:650 16px/1.2 Figtree,system-ui,sans-serif;cursor:pointer;transition:background .2s var(--ease),border-color .2s var(--ease),transform .2s var(--ease),box-shadow .2s var(--ease)} .ds-btn:hover{border-color:var(--ink)} .ds-btn:active{transform:scale(.98)} .ds-btn:focus-visible{outline:3px solid var(--forest);outline-offset:3px}"
+    },
+    {
+      "name": "Size Pills",
+      "kind": "chip",
+      "refersTo": "choice-pill-selected",
+      "description": "Single-choice pills; the selected one fills with ink.",
+      "html": "<div class=\"ds-sizes\"><span>4 cm</span><span class=\"ds-on\">5 cm</span><span>6 cm</span></div>",
+      "css": ".ds-sizes{display:flex;gap:8px;font-family:Figtree,system-ui,sans-serif;} .ds-sizes span{display:inline-grid;place-items:center;min-width:66px;min-height:48px;padding:0 14px;border:1.5px solid var(--line-strong);border-radius:999px;font-weight:650;cursor:pointer;background:var(--surface);color:var(--ink);transition:background .2s var(--ease),color .2s var(--ease),border-color .2s var(--ease)} .ds-sizes span:hover{border-color:var(--ink)} .ds-sizes .ds-on{background:var(--ink);border-color:var(--ink);color:var(--surface)}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "White field with a lilac focus ring.",
+      "html": "<input class=\"ds-input\" placeholder=\"What should change?\">",
+      "css": ".ds-input{width:100%;padding:12px 15px;border:1.5px solid var(--line-strong);border-radius:14px;background:var(--surface);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;transition:border-color .2s var(--ease),box-shadow .2s var(--ease)} .ds-input:hover{border-color:var(--muted)} .ds-input:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 4px var(--lilac)}"
+    },
+    {
+      "name": "Navigation Links",
+      "kind": "nav",
+      "description": "Pill links in the sticky lilac top bar; the current page gets a white pill.",
+      "html": "<nav class=\"ds-nav\"><a href=\"#\" aria-current=\"page\">Design</a><a href=\"#\">Prices</a><a href=\"#\">Contact</a></nav>",
+      "css": ".ds-nav{display:flex;gap:2px;padding:12px;background:var(--paper);font-family:Figtree,system-ui,sans-serif;} .ds-nav a{padding:8px 14px;border-radius:999px;font-weight:600;font-size:15px;color:var(--ink);text-decoration:none;transition:background .2s var(--ease)} .ds-nav a:hover{background:var(--lilac)} .ds-nav a[aria-current=page]{background:var(--surface)} .ds-nav a:focus-visible{outline:3px solid var(--forest);outline-offset:3px}"
+    },
+    {
+      "name": "Status Tag",
+      "kind": "chip",
+      "description": "Small pill with a dot for order status.",
+      "html": "<span class=\"ds-tag\">Pending</span>",
+      "css": ".ds-tag{display:inline-flex;align-items:center;gap:7px;font:600 13px Figtree,system-ui,sans-serif;border-radius:999px;padding:4px 12px 4px 10px;background:var(--lilac);color:var(--ink)} .ds-tag::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--muted)}"
+    },
+    {
+      "name": "Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Flat white container on the lilac ground; no border, no shadow.",
+      "html": "<div class=\"ds-panel\"><h2>Your details</h2><p>Flat white tile on the lilac ground.</p></div>",
+      "css": ".ds-panel{background:var(--surface);border-radius:28px;padding:26px;color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif} .ds-panel h2{font:650 20px/1.12 'Bricolage Grotesque',Figtree,sans-serif;letter-spacing:-.025em;margin:0 0 14px} .ds-panel p{margin:0;color:var(--muted)}"
+    },
+    {
+      "name": "Message Bubble",
+      "kind": "custom",
+      "refersTo": "message-bubble",
+      "description": "Home page signature: the typed sentence, overlapping the corner of its keychain picture.",
+      "html": "<p class=\"ds-said\">A chubby orange cat holding a cup of bubble tea, with the name 'Oyen' underneath.<i></i></p>",
+      "css": ".ds-said{max-width:400px;margin:0;padding:14px 18px 15px;border-radius:22px 22px 22px 6px;background:var(--ink);color:var(--surface);font:16.5px/1.45 Figtree,system-ui,sans-serif;box-shadow:var(--lift)} .ds-said i{display:inline-block;width:2px;height:1.05em;margin-left:2px;vertical-align:-.16em;background:var(--lime)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Sentence and the Keychain",
+    "overview": "Every screen pairs a keychain picture with the plain sentence that describes it. The ground is a soft lilac haze, the writing is deep violet ink, pictures sit in white rounded tiles, and every control is a pill. The mood is calm, welcoming and modern: the pictures carry the colour and the interface stays quiet around them. One stylesheet (`public/site.css`) serves the shop and the `/admin` back end. The shop refuses the feature-list page: no step cards, and no prices on the home page.",
+    "keyCharacteristics": [
+      "Lilac ground, violet ink, white tiles; all neutrals share hue 292 to 296.",
+      "One lime button per screen: the main action.",
+      "Square pictures with generous corners, each beside its sentence.",
+      "Pill controls; a dark ink fill marks whatever is selected.",
+      "Pictures are generator mockups and are labelled as mockups."
+    ],
+    "rules": [
+      {
+        "name": "The One Lime Rule",
+        "body": "Lime is for the main action. If two lime buttons show on one screen, one of them is wrong.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink Selects Rule",
+        "body": "Selected size, selected thumbnail (ink ring), active tab, segmented control, chosen price cell: all ink with white text. Never lime.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Money Rule",
+        "body": "Prices, totals, counts and quantities use tabular figures; the running total is display weight 700.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Panel Rule",
+        "body": "Panels and back-end cards have no shadow and no border; the tone step is the edge.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** put the sentence next to its picture; the idea text is the caption.",
+      "**Do** label pictures honestly: those in `public/photos/` are AI mockups from the Aramega generator, not product photographs. Alt text says \"mockup\" and the footer says so on every page.",
+      "**Do** keep one lime button per screen and mark selection with ink.",
+      "**Do** load fonts from `public/fonts/` only."
+    ],
+    "donts": [
+      "**Don't** show prices on the home page; link to \"Sizes and prices\" instead.",
+      "**Don't** use lime for selection, decoration, links or large fills.",
+      "**Don't** present a mockup as a photo of a finished keychain, or invent reviews, counts or testimonials.",
+      "**Don't** add step cards, feature grids, or bordered and shadowed cards.",
+      "**Don't** change the Aramega logo."
+    ]
+  }
+}

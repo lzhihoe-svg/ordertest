@@ -482,7 +482,7 @@ async function designPage(c, id) {
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>Keychain design · Aramega</title><meta property="og:title" content="Acrylic keychain design · Aramega"><meta property="og:description" content="${esc(d.idea)}"><meta property="og:image" content="${c.url.origin}/img/${id}.jpg">
 <link rel="icon" href="/favicon.png"><link rel="stylesheet" href="/site.css"></head><body class="admin">
-<header class="bar"><div class="bar-in"><a class="brand" href="/"><img src="/logo.png" alt="Aramega" width="44" height="44"><div><b>Aramega</b><span>Acrylic Keychains</span></div></a><div class="bar-acts"><a class="btn go sm" href="/design">Design your own</a></div></div></header>
+<header class="bar"><div class="bar-in"><a class="brand" href="/"><img src="/logo.png" alt="" width="40" height="40"><b>Aramega</b></a><div class="bar-acts"><a class="btn go sm" href="/design">Design your own</a></div></div></header>
 <main class="share"><div class="card"><img src="/img/${id}.jpg" alt="Acrylic keychain design mockup"><table>${rows}</table></div></main></body></html>`,
     { headers: { 'content-type': 'text/html;charset=utf-8' } }
   );

@@ -8,7 +8,7 @@ function page(c, title, body, status = 200) {
   const nav = NAV.map(([href, label]) => `<a href="${href}"${href === c.section ? ' class="on" aria-current="page"' : ''}>${label}${href === '/admin/messages' && c.unread ? ` <b>${c.unread}</b>` : ''}</a>`).join('');
   return new Response(
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} · Aramega keychain store</title>${HEAD}</head><body class="admin">
-<header class="bar"><div class="bar-in"><a class="brand" href="/admin"><img src="/logo.png" alt="Aramega" width="44" height="44"><div><b>Aramega</b><span>Keychain store back end</span></div></a><div class="bar-acts"><a class="btn ghost sm" href="/" target="_blank" rel="noopener">View shop</a><a class="btn ghost sm" href="/admin/logout">Log out</a></div></div></header>
+<header class="bar"><div class="bar-in"><a class="brand" href="/admin"><img src="/logo.png" alt="" width="40" height="40"><div><b>Aramega</b><span>Keychain store back end</span></div></a><div class="bar-acts"><a class="btn ghost sm" href="/" target="_blank" rel="noopener">View shop</a><a class="btn ghost sm" href="/admin/logout">Log out</a></div></div></header>
 <main><nav class="tabs" aria-label="Back end sections">${nav}</nav>${body}</main></body></html>`,
     { status, headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store' } }
   );

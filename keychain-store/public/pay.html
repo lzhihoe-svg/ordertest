@@ -3,20 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#c1e788">
+<meta name="theme-color" content="#f1eefa">
 <title>Payment · Aramega Acrylic Keychains</title>
 <meta name="description" content="Pay for your keychain order.">
 <link rel="icon" href="/favicon.png">
-<link rel="preload" href="/fonts/rubik.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site.css">
 <script src="/site.js"></script>
 </head>
 <body>
+<!--
+THESIS: One sentence becomes one keychain. The site shows keychain pictures beside the sentences that describe them, and refuses the feature-list shop page: no step cards, no price table up front.
+OWN-WORLD: Lilac-haze ground, deep violet ink, white rounded picture tiles, pill controls. The logo lime appears only on the main action. Bricolage Grotesque display, Figtree text. A dark message bubble carries the typed sentence.
+STORY: The visitor sees a keychain and the sentence behind it, understands they can type their own, and taps Design yours.
+FIRST VIEWPORT: Large display line and one lime button on the left; a big square keychain picture on the right with the typed sentence overlapping its lower corner. On phones the picture leads.
+FORM: The Gallery, first on the list. Seed 79889778.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+-->
 <div class="banner" id="testbanner" hidden></div>
 <header class="bar"><div class="bar-in">
-  <a class="brand" href="/"><img src="/logo.png" alt="Aramega" width="44" height="44"><div><b>Aramega</b><span>Acrylic Keychains</span></div></a>
-  <nav class="nav" aria-label="Main"><a href="/design">Design yours</a><a href="/keychain">Keychain and prices</a><a href="/contact">Contact us</a></nav>
-  <div class="bar-acts"><a class="btn ghost sm keep" id="acct" href="/login"><span>Sign in</span></a><a class="btn ghost sm keep cartbtn" href="/cart" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.5l2.2 11h10.6L20.5 7H7"/><circle cx="9.5" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg><span>Cart</span><b id="cartn" hidden>0</b></a></div>
+  <a class="brand" href="/"><img src="/logo.png" alt="" width="40" height="40"><b>Aramega</b></a>
+  <nav class="nav" aria-label="Main"><a href="/design">Design</a><a href="/keychain">Prices</a><a href="/contact">Contact</a></nav>
+  <div class="bar-acts"><a class="btn ghost sm" id="acct" href="/login" aria-label="Sign in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c.8-3.6 3.5-5.4 7-5.4s6.200 1.800 7 5.400"/></svg><span>Sign in</span></a><a class="btn ghost sm cartbtn" href="/cart" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.5l2.2 11h10.6L20.5 7H7"/><circle cx="9.5" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg><span>Cart</span><b id="cartn" hidden>0</b></a></div>
 </div></header>
 <main class="page tiny">
   <div class="head center"><h1>Payment</h1><p class="lead" id="lead"></p></div>
@@ -53,7 +61,7 @@ shop.boot.then(async (c) => {
   $('fail').addEventListener('click', () => pay('fail'));
 });
 </script>
-<footer class="foot"><div><b>Aramega Textile Sdn Bhd</b><br>Mockups are made by AI to help you share your idea. Final artwork, size and colours are confirmed by Aramega before production.</div>
-<nav aria-label="Footer"><a href="/keychain">Prices</a><a href="/contact">Contact us</a><a href="/terms">Terms and conditions</a><a href="/account">My account</a><a data-wa href="https://wa.me/60122385365" target="_blank" rel="noopener">WhatsApp</a></nav></footer>
+<footer class="foot"><div>Aramega Textile Sdn Bhd. Pictures on this site are mockups from our designer. We confirm the final artwork with you before making it.</div>
+<nav aria-label="Footer"><a href="/keychain">Prices</a><a href="/contact">Contact us</a><a href="/terms">Terms</a><a href="/account">My account</a><a data-wa href="https://wa.me/60122385365" target="_blank" rel="noopener">WhatsApp</a></nav></footer>
 </body>
 </html>

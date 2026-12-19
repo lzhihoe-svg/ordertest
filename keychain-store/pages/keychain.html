@@ -1,50 +1,56 @@
 <!-- title: Custom acrylic keychain · Sizes and prices · Aramega | desc: Custom printed acrylic keychains cut to the shape of your design. Choose a size and quantity and see the price straight away. -->
 <main class="page">
   <div class="product">
-    <div>
-      <div class="head"><h1>Custom acrylic keychain</h1>
-      <p class="lead">Your design printed in full colour on clear acrylic, cut to the shape of the artwork, with a metal keyring. Priced by size and quantity.</p></div>
-      <ul class="specs">
-        <li><b>Material</b><span>Clear acrylic, about 3 mm thick</span></li>
-        <li><b>Shape</b><span>Cut to follow your design, with a thin clear border</span></li>
-        <li><b>Print</b><span>Full colour</span></li>
-        <li><b>Fitting</b><span>Round hole with a silver metal keyring and short chain</span></li>
-        <li><b>Sizes</b><span id="sizelist"></span></li>
-        <li><b>Smallest order</b><span id="minq"></span></li>
-        <li><b>Production</b><span id="lead"></span></li>
-        <li><b>Delivery</b><span id="ship"></span></li>
-      </ul>
+    <div class="look">
+      <img class="main" id="main" src="/photos/oyen.jpg" width="1024" height="1024" alt="Clear acrylic keychain mockup of an orange cat holding bubble tea">
+      <div class="thumbs" id="thumbs" aria-label="More examples"></div>
     </div>
 
     <form class="calc" id="calc" novalidate>
-      <h2>Price your order</h2>
+      <h1>Acrylic keychain</h1>
+      <p class="lead">Your design printed in full colour on clear acrylic, cut to its shape, with a metal keyring.</p>
       <div class="chosen" id="chosen" hidden><img id="cimg" alt="Your design"><div><b>Your design</b><p id="cidea"></p></div></div>
-      <div id="pickwrap" hidden><span class="q">Choose one of your designs</span><div class="picker" id="picker"></div></div>
-      <span class="q" id="sizeq">Size (longest side)</span>
+      <div id="pickwrap" hidden><span class="q">Which design?</span><div class="picker" id="picker"></div></div>
+      <span class="q" id="sizeq">Size, longest side</span>
       <fieldset class="sizes" id="sizes" aria-labelledby="sizeq"></fieldset>
-      <label class="q" for="qty">Quantity</label>
-      <input id="qty" type="number" inputmode="numeric" min="1" step="1" value="50">
+      <label class="q" for="qty">How many?</label>
+      <input id="qty" type="number" inputmode="numeric" min="1" step="1" value="10">
       <div class="total" aria-live="polite"><b id="total"></b><span id="each"></span></div>
       <p class="nudge" id="nudge"></p>
       <p class="msg" id="msg" role="alert"></p>
       <button class="btn go big block" id="add" style="margin-top:12px">Add to cart</button>
-      <a class="btn go big block" id="start" href="/design" style="margin-top:12px" hidden>Design your keychain first</a>
-      <p class="small muted center" style="margin-top:10px" id="calcnote"></p>
+      <a class="btn go big block" id="start" href="/design" style="margin-top:12px" hidden>Design yours first, free</a>
+      <p class="small muted center" style="margin-top:12px" id="calcnote"></p>
     </form>
   </div>
-  <section class="section" style="margin-top:44px">
-        <h2>Price for each keychain</h2>
-        <p class="lead">The highlighted box is the price for the size and quantity you chose.</p>
-        <div class="ptablewrap"><table class="ptable" id="ptable"></table></div>
+
+  <section class="section">
+    <h2>Good to know</h2>
+    <ul class="specs">
+      <li><b>Material</b><span>Clear acrylic, about 3 mm thick</span></li>
+      <li><b>Shape</b><span>Cut to follow your design, with a thin clear border</span></li>
+      <li><b>Fitting</b><span>Silver metal keyring on a short chain</span></li>
+      <li><b>Sizes</b><span id="sizelist"></span></li>
+      <li><b>Smallest order</b><span id="minq"></span></li>
+      <li><b>Making time</b><span id="lead"></span></li>
+      <li class="wide"><b>Delivery</b><span id="ship"></span></li>
+    </ul>
+    <details class="prices"><summary>See the full price list</summary>
+      <div class="ptablewrap"><table class="ptable" id="ptable"></table></div>
+      <p class="small muted" style="margin-top:10px">Price for each keychain. The dark box is the size and quantity you chose above.</p>
+    </details>
   </section>
 </main>
 <script>
+const LOOKS = ['oyen', 'thank-you', 'boss-car', 'mimi'];
+$('thumbs').append(...LOOKS.map((f, i) => { const b = el('button', { type: 'button', onclick: () => { $('main').src = '/photos/' + f + '.jpg'; document.querySelectorAll('#thumbs button').forEach((x) => x.setAttribute('aria-pressed', x === b)); } }, el('img', { src: '/photos/' + f + '.jpg', alt: 'Example ' + (i + 1), loading: 'lazy' })); b.setAttribute('aria-pressed', i === 0); return b; }));
+
 let design = null;
 shop.boot.then(async (c) => {
   $('sizelist').textContent = c.sizes.map((s) => s + ' cm').join(', ') + ' (longest side)';
   $('minq').textContent = c.tiers[0] + (c.tiers[0] === 1 ? ' piece' : ' pieces');
   $('lead').textContent = c.leadTime[0].toUpperCase() + c.leadTime.slice(1);
-  $('ship').textContent = 'Courier ' + shop.money(c.shipWest) + ' (Peninsular Malaysia), ' + shop.money(c.shipEast) + ' (Sabah, Sarawak, Labuan), or free self pickup';
+  $('ship').textContent = 'Courier ' + shop.money(c.shipWest) + ' Peninsular, ' + shop.money(c.shipEast) + ' Sabah, Sarawak and Labuan, or free self pickup';
   $('qty').min = c.tiers[0];
   const start = c.sizes.includes('5') ? '5' : c.sizes[0];
   $('sizes').replaceChildren(...c.sizes.map((s) => el('label', {}, el('input', { type: 'radio', name: 'size', value: s, checked: s === start }), el('span', { textContent: s + ' cm' }))));
@@ -69,7 +75,7 @@ shop.boot.then(async (c) => {
     design = d;
     $('chosen').hidden = false; $('cimg').src = d.img; $('cidea').textContent = d.idea;
     $('add').hidden = false; $('start').hidden = true;
-    $('calcnote').textContent = 'You can still change the size and quantity in your cart.';
+    $('calcnote').textContent = 'You can change size and quantity in your cart.';
     document.querySelectorAll('#picker button').forEach((b) => b.classList.toggle('on', b.dataset.id === d.id));
   }
   const { designs } = await shop.api('/api/designs').catch(() => ({ designs: [] }));

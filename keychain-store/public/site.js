@@ -54,12 +54,12 @@ const shop = {
 shop.boot.then((c) => {
   shop.cfg = c;
   const ready = () => {
-    if (c.user && !c.user.guest) { $('acct').href = '/account'; $('acct').firstChild.textContent = 'My account'; }
+    if (c.user && !c.user.guest) { $('acct').href = '/account'; $('acct').lastChild.textContent = 'My account'; $('acct').setAttribute('aria-label', 'My account'); }
     if (c.cart) { $('cartn').textContent = c.cart; $('cartn').hidden = false; }
     document.querySelectorAll('[data-wa]').forEach((a) => (a.href = shop.wa(a.dataset.wa || 'Hi Aramega, I have a question about your acrylic keychains.')));
     const b = $('testbanner'), notes = [];
-    if (c.demo) notes.push('Preview mode: designs are sample drawings until the image service is connected.');
-    if (c.testPay) notes.push('Test checkout: payments are simulated and no money is taken.');
+    if (c.demo) notes.push('Preview: designs are sample drawings for now.');
+    if (c.testPay) notes.push('Test checkout: no money is taken.');
     if (notes.length) { b.textContent = notes.join(' '); b.hidden = false; }
   };
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', ready) : ready();
