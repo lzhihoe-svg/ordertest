@@ -56,3 +56,9 @@ You do not need artwork or a designer: you describe the keychain in plain words 
 - Theme: lime green fading to white, as a gradient. This replaces the lilac palette.
 - New customers get 3 free changes (was 5). More changes are sold after that.
 - The keychain page starts at quantity 1 and shows the price for 1.
+
+## Update (owner, 20 Dec 2026, later)
+
+- Home page shows 12 ready-made designs (3 rows on desktop), then short premium sections: three steps, a bulk and door-gift feature, a dark "how it is made" band, and the closing prompt box.
+- Sizes are in inches, 2 to 6. One 2 inch piece is RM2.50; each size up costs 12 to 20% more. Quantity breaks take about 4% off each step. All editable in the back end.
+- The mark must look premium, not like a knockoff: a round dark seal with a lime key tag and K (`public/mark.svg`), with a letter-spaced KEYCHAIN STUDIO wordmark.

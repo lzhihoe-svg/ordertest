@@ -22,7 +22,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 -->
 <div class="banner" id="testbanner" hidden></div>
 <header class="bar"><div class="bar-in">
-  <a class="brand" href="/"><img src="/mark.svg" alt="" width="40" height="40"><b>Keychain Studio</b></a>
+  <a class="brand" href="/"><img src="/mark.svg" alt="" width="40" height="40"><b>Keychain <i>Studio</i></b></a>
   <nav class="nav" aria-label="Main"><a href="/design">Design</a><a href="/ready">Ready-made</a><a href="/keychain">Prices</a><a href="/contact">Contact</a></nav>
   <div class="bar-acts"><a class="btn ghost sm" id="acct" href="/login" aria-label="Sign in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c.8-3.6 3.5-5.4 7-5.4s6.200 1.800 7 5.400"/></svg><span>Sign in</span></a><a class="btn ghost sm cartbtn" href="/cart" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.5l2.2 11h10.6L20.5 7H7"/><circle cx="9.5" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg><span>Cart</span><b id="cartn" hidden>0</b></a></div>
 </div></header>
@@ -47,6 +47,31 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
     <div class="shots-grid" id="grid"></div>
   </section>
 
+  <ol class="how">
+    <li><b>Describe it</b><span>One sentence is enough. A pet, a name, a logo idea, a date.</span></li>
+    <li><b>Make it right</b><span>Change the colour, the words or the whole look until you love it.</span></li>
+    <li><b>We make it</b><span>Printed, cut and delivered to your door, from one piece.</span></li>
+  </ol>
+
+  <section class="duo">
+    <img src="/photos/thank-you.jpg" width="1024" height="1024" loading="lazy" alt="Wedding door gift keychain with gold rings and pink roses">
+    <div>
+      <h2>Door gifts, team gifts, shop merch.</h2>
+      <p>Ordering for a wedding, a company or a club? The price for each piece drops as you order more.</p>
+      <div class="hero-acts"><a class="btn dark big" href="/keychain">See sizes and prices</a><a data-wa="Hi Keychain Studio, I would like to ask about a bulk keychain order." target="_blank" rel="noopener">Ask us on WhatsApp</a></div>
+    </div>
+  </section>
+
+  <section class="craft">
+    <h2>Made properly, checked with you first.</h2>
+    <ul>
+      <li><b>Clear acrylic</b><span>About 3 mm thick, with a thin clear border.</span></li>
+      <li><b>Full colour print</b><span>Your design, exactly as you approved it.</span></li>
+      <li><b>Cut to shape</b><span>The outline follows your artwork.</span></li>
+      <li><b>Metal keyring</b><span>Silver ring on a short chain.</span></li>
+    </ul>
+  </section>
+
   <section class="ask">
     <h2>What would yours be?</h2>
     <form class="askform" action="/design" method="get">
@@ -59,7 +84,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
   </section>
 </main>
 <script>
-shop.readyGrid($('grid'), 24).then((n) => ($('all').textContent = 'See all ' + n + ' designs')).catch(() => {});
+shop.readyGrid($('grid'), 12).then((n) => ($('all').textContent = 'See all ' + n + ' designs')).catch(() => {});
 
 // The first screen: the sentence is typed, then its keychain appears. Still when motion is turned down.
 const HERO = ["A chubby orange cat holding a cup of bubble tea, with the name 'Oyen' underneath.", "Wedding door gift: two gold rings and pink roses, with 'Hafiz & Nadia' and the words 'Thank you'."];

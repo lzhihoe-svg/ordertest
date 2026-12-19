@@ -11,7 +11,7 @@
       <p class="lead">Your design printed in full colour on clear acrylic, cut to its shape, with a metal keyring.</p>
       <div class="chosen" id="chosen" hidden><img id="cimg" alt="Your design"><div><b>Your design</b><p id="cidea"></p><a class="small" id="cedit">Change this design</a></div></div>
       <div id="pickwrap" hidden><span class="q">Which design?</span><div class="picker" id="picker"></div></div>
-      <span class="q" id="sizeq">Size, longest side</span>
+      <span class="q" id="sizeq">Size in inches, longest side</span>
       <fieldset class="sizes" id="sizes" aria-labelledby="sizeq"></fieldset>
       <label class="q" for="qty">How many?</label>
       <input id="qty" type="number" inputmode="numeric" min="1" step="1" value="1" placeholder="1">
@@ -47,15 +47,15 @@ $('thumbs').append(...LOOKS.map((f, i) => { const b = el('button', { type: 'butt
 
 let design = null;
 shop.boot.then(async (c) => {
-  $('sizelist').textContent = c.sizes.map((s) => s + ' cm').join(', ') + ' (longest side)';
+  $('sizelist').textContent = c.sizes[0] + ' to ' + c.sizes[c.sizes.length - 1] + ' inches (longest side)';
   $('minq').textContent = c.tiers[0] + (c.tiers[0] === 1 ? ' piece' : ' pieces');
   $('lead').textContent = c.leadTime[0].toUpperCase() + c.leadTime.slice(1);
   $('ship').textContent = 'Courier ' + shop.money(c.shipWest) + ' Peninsular, ' + shop.money(c.shipEast) + ' Sabah, Sarawak and Labuan, or free self pickup';
   $('qty').min = c.tiers[0];
-  const start = c.sizes.includes('5') ? '5' : c.sizes[0];
-  $('sizes').replaceChildren(...c.sizes.map((s) => el('label', {}, el('input', { type: 'radio', name: 'size', value: s, checked: s === start }), el('span', { textContent: s + ' cm' }))));
+  const start = c.sizes[0];
+  $('sizes').replaceChildren(...c.sizes.map((s) => el('label', {}, el('input', { type: 'radio', name: 'size', value: s, checked: s === start }), el('span', { textContent: s + '"' }))));
   $('ptable').innerHTML = '<thead><tr><th>Size</th>' + c.tiers.map((t) => '<th>' + t.toLocaleString('en-MY') + '+ pcs</th>').join('') + '</tr></thead><tbody>' +
-    c.sizes.map((s) => '<tr data-s="' + s + '"><td>' + s + ' cm</td>' + c.prices[s].map((p) => '<td>' + shop.money(p) + '</td>').join('') + '</tr>').join('') + '</tbody>';
+    c.sizes.map((s) => '<tr data-s="' + s + '"><td>' + s + ' inch</td>' + c.prices[s].map((p) => '<td>' + shop.money(p) + '</td>').join('') + '</tr>').join('') + '</tbody>';
 
   const size = () => document.querySelector('[name=size]:checked').value;
   function price() {

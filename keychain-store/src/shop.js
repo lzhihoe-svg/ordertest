@@ -89,14 +89,14 @@ export const DEFAULTS = {
   freeChanges: 3, // free changes or re-prompts every new customer gets (the first design is free on top)
   packs: [{ n: 5, price: 200 }, { n: 10, price: 400 }], // extra changes
   hdPrice: 200, // Full HD download without watermark
-  sizes: ['4', '5', '6', '7', '8'], // longest side, cm
+  sizes: ['2', '3', '4', '5', '6'], // longest side, inches
   tiers: [1, 10, 30, 50, 100, 300, 500, 1000], // quantity breaks
-  prices: {
-    4: [1500, 900, 700, 550, 420, 330, 280, 240],
-    5: [1800, 1000, 800, 620, 480, 380, 320, 280],
-    6: [2000, 1150, 900, 720, 560, 450, 380, 330],
-    7: [2300, 1300, 1050, 840, 660, 530, 450, 390],
-    8: [2600, 1500, 1200, 960, 760, 610, 520, 450],
+  prices: { // one 2 inch piece is RM2.50; each size up costs 12 to 20% more; each quantity break takes about 4% off
+    2: [250, 240, 230, 220, 210, 200, 190, 180],
+    3: [300, 290, 275, 265, 250, 240, 230, 215],
+    4: [350, 335, 320, 310, 295, 280, 265, 250],
+    5: [400, 385, 370, 350, 335, 320, 305, 290],
+    6: [450, 430, 415, 395, 380, 360, 340, 325],
   },
   shipWest: 800, shipEast: 1500, // courier: Peninsular Malaysia / Sabah, Sarawak, Labuan. Self pickup is free.
   leadTime: '7 to 10 working days after payment',
@@ -105,7 +105,7 @@ const EAST = ['Sabah', 'Sarawak', 'Labuan'];
 const STATES = ['Johor', 'Kedah', 'Kelantan', 'Kuala Lumpur', 'Labuan', 'Melaka', 'Negeri Sembilan', 'Pahang', 'Penang', 'Perak', 'Perlis', 'Putrajaya', 'Sabah', 'Sarawak', 'Selangor', 'Terengganu'];
 
 export async function settings(c) {
-  if (!c.S) c.S = { ...DEFAULTS, ...parse((await c.one("SELECT v FROM settings WHERE k='store'"))?.v, {}) };
+  if (!c.S) c.S = { ...DEFAULTS, ...parse((await c.one("SELECT v FROM settings WHERE k='store2'"))?.v, {}) };
   return c.S;
 }
 // Price of one keychain: the row for its size, the column for the largest quantity break reached.
@@ -506,7 +506,7 @@ async function designPage(c, id) {
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>Keychain design · Keychain Studio</title><meta property="og:title" content="Acrylic keychain design · Keychain Studio"><meta property="og:description" content="${esc(d.idea)}"><meta property="og:image" content="${c.url.origin}/img/${id}.jpg">
 <link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/site.css"></head><body class="admin">
-<header class="bar"><div class="bar-in"><a class="brand" href="/"><img src="/mark.svg" alt="" width="40" height="40"><b>Keychain Studio</b></a><div class="bar-acts"><a class="btn go sm" href="/design">Design your own</a></div></div></header>
+<header class="bar"><div class="bar-in"><a class="brand" href="/"><img src="/mark.svg" alt="" width="40" height="40"><b>Keychain <i>Studio</i></b></a><div class="bar-acts"><a class="btn go sm" href="/design">Design your own</a></div></div></header>
 <main class="share"><div class="card"><img src="/img/${id}.jpg" alt="Acrylic keychain design mockup"><table>${rows}</table></div></main></body></html>`,
     { headers: { 'content-type': 'text/html;charset=utf-8' } }
   );
@@ -523,7 +523,7 @@ async function cartView(c) {
     if (r.kind === 'keychain') {
       const unit = unitPrice(S, r.size, r.qty);
       if (unit == null || !r.idea) continue;
-      lines.push({ id: r.id, kind: 'keychain', designId: r.design_id, idea: r.idea, size: r.size, qty: r.qty, unit, total: unit * r.qty, title: `Acrylic keychain, ${r.size} cm` });
+      lines.push({ id: r.id, kind: 'keychain', designId: r.design_id, idea: r.idea, size: r.size, qty: r.qty, unit, total: unit * r.qty, title: `Acrylic keychain, ${r.size} inch` });
     } else if (r.kind === 'credits') {
       const p = S.packs.find((x) => String(x.n) === r.size);
       if (p) lines.push({ id: r.id, kind: 'credits', n: p.n, qty: r.qty, unit: p.price, total: p.price * r.qty, title: `${p.n} extra design changes` });

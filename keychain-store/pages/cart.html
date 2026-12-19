@@ -19,7 +19,7 @@ function lineRow(l, c, update) {
   const pic = l.designId ? el('img', { className: 'pic', src: '/img/' + l.designId + '.jpg', alt: '' }) : el('div', { className: 'pic txt', textContent: '+' + l.n });
   const ctl = el('div', { className: 'ctl' });
   if (l.kind === 'keychain') {
-    const size = el('select', { ariaLabel: 'Size' }, ...c.sizes.map((s) => el('option', { value: s, textContent: s + ' cm', selected: s === l.size })));
+    const size = el('select', { ariaLabel: 'Size' }, ...c.sizes.map((s) => el('option', { value: s, textContent: s + ' inch', selected: s === l.size })));
     const qty = el('input', { type: 'number', min: c.tiers[0], value: l.qty, inputMode: 'numeric', ariaLabel: 'Quantity' });
     size.onchange = qty.onchange = () => update({ id: l.id, qty: qty.value, size: size.value });
     ctl.append(size, qty);

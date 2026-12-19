@@ -20,6 +20,31 @@
     <div class="shots-grid" id="grid"></div>
   </section>
 
+  <ol class="how">
+    <li><b>Describe it</b><span>One sentence is enough. A pet, a name, a logo idea, a date.</span></li>
+    <li><b>Make it right</b><span>Change the colour, the words or the whole look until you love it.</span></li>
+    <li><b>We make it</b><span>Printed, cut and delivered to your door, from one piece.</span></li>
+  </ol>
+
+  <section class="duo">
+    <img src="/photos/thank-you.jpg" width="1024" height="1024" loading="lazy" alt="Wedding door gift keychain with gold rings and pink roses">
+    <div>
+      <h2>Door gifts, team gifts, shop merch.</h2>
+      <p>Ordering for a wedding, a company or a club? The price for each piece drops as you order more.</p>
+      <div class="hero-acts"><a class="btn dark big" href="/keychain">See sizes and prices</a><a data-wa="Hi Keychain Studio, I would like to ask about a bulk keychain order." target="_blank" rel="noopener">Ask us on WhatsApp</a></div>
+    </div>
+  </section>
+
+  <section class="craft">
+    <h2>Made properly, checked with you first.</h2>
+    <ul>
+      <li><b>Clear acrylic</b><span>About 3 mm thick, with a thin clear border.</span></li>
+      <li><b>Full colour print</b><span>Your design, exactly as you approved it.</span></li>
+      <li><b>Cut to shape</b><span>The outline follows your artwork.</span></li>
+      <li><b>Metal keyring</b><span>Silver ring on a short chain.</span></li>
+    </ul>
+  </section>
+
   <section class="ask">
     <h2>What would yours be?</h2>
     <form class="askform" action="/design" method="get">
@@ -32,7 +57,7 @@
   </section>
 </main>
 <script>
-shop.readyGrid($('grid'), 24).then((n) => ($('all').textContent = 'See all ' + n + ' designs')).catch(() => {});
+shop.readyGrid($('grid'), 12).then((n) => ($('all').textContent = 'See all ' + n + ' designs')).catch(() => {});
 
 // The first screen: the sentence is typed, then its keychain appears. Still when motion is turned down.
 const HERO = ["A chubby orange cat holding a cup of bubble tea, with the name 'Oyen' underneath.", "Wedding door gift: two gold rings and pink roses, with 'Hafiz & Nadia' and the words 'Thank you'."];

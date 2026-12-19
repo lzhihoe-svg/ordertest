@@ -8,7 +8,7 @@ function page(c, title, body, status = 200) {
   const nav = NAV.map(([href, label]) => `<a href="${href}"${href === c.section ? ' class="on" aria-current="page"' : ''}>${label}${href === '/admin/messages' && c.unread ? ` <b>${c.unread}</b>` : ''}</a>`).join('');
   return new Response(
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} · Keychain Studio back end</title>${HEAD}</head><body class="admin">
-<header class="bar"><div class="bar-in"><a class="brand" href="/admin"><img src="/mark.svg" alt="" width="40" height="40"><div><b>Keychain Studio</b><span>Back end</span></div></a><div class="bar-acts"><a class="btn ghost sm" href="/" target="_blank" rel="noopener">View shop</a><a class="btn ghost sm" href="/admin/logout">Log out</a></div></div></header>
+<header class="bar"><div class="bar-in"><a class="brand" href="/admin"><img src="/mark.svg" alt="" width="40" height="40"><div><b>Keychain <i>Studio</i></b><span>Back end</span></div></a><div class="bar-acts"><a class="btn ghost sm" href="/" target="_blank" rel="noopener">View shop</a><a class="btn ghost sm" href="/admin/logout">Log out</a></div></div></header>
 <main><nav class="tabs" aria-label="Back end sections">${nav}</nav>${body}</main></body></html>`,
     { status, headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store' } }
   );
@@ -53,7 +53,7 @@ function customerWa(c, o, contact) {
   if (!digits) return '';
   return `https://wa.me/${digits}?text=${encodeURIComponent(`Hi ${contact.name}, this is Keychain Studio about your keychain order ${o.no}.\n`)}`;
 }
-const itemLine = (it) => (it.kind === 'keychain' ? `${it.qty} × keychain ${it.size} cm` : it.kind === 'credits' ? `${it.qty} × ${it.n} extra changes` : 'Full HD download');
+const itemLine = (it) => (it.kind === 'keychain' ? `${it.qty} × keychain ${it.size} inch` : it.kind === 'credits' ? `${it.qty} × ${it.n} extra changes` : 'Full HD download');
 
 const FILTERS = { make: ['To make', "status = 'paid'"], production: ['In production', "status = 'production'"], sent: ['Shipped or ready', "status IN ('shipped','ready')"], done: ['Completed', "status = 'completed'"], unpaid: ['Awaiting payment', "status = 'pending'"], cancelled: ['Cancelled', "status = 'cancelled'"] };
 
@@ -235,7 +235,7 @@ const sen = (v) => Math.round(parseFloat(v) * 100);
 
 async function settingsPage(c, saved = false, error = '') {
   const S = await settings(c);
-  const grid = S.sizes.map((s, r) => `<tr><th><input name="size${r}" value="${esc(s)}" inputmode="decimal" aria-label="Size ${r + 1} in cm" class="num-in"> cm</th>${S.tiers.map((_, i) => `<td><input name="p${r}_${i}" value="${rm(S.prices[s][i])}" inputmode="decimal" aria-label="Price each for ${esc(s)} cm at ${S.tiers[i]} pieces" class="num-in"></td>`).join('')}</tr>`).join('');
+  const grid = S.sizes.map((s, r) => `<tr><th><input name="size${r}" value="${esc(s)}" inputmode="decimal" aria-label="Size ${r + 1} in inches" class="num-in"> inch</th>${S.tiers.map((_, i) => `<td><input name="p${r}_${i}" value="${rm(S.prices[s][i])}" inputmode="decimal" aria-label="Price each for ${esc(s)} cm at ${S.tiers[i]} pieces" class="num-in"></td>`).join('')}</tr>`).join('');
   return page(c, 'Prices and settings', `<div class="top"><h1>Prices and settings</h1></div>
 ${saved ? '<p class="okmsg" role="status">Saved. New prices apply to carts and new orders straight away. Orders already placed keep their prices.</p>' : ''}${error ? `<p class="msg show" role="alert">${esc(error)}</p>` : ''}
 <form method="post" action="/admin/settings">
@@ -263,7 +263,7 @@ async function saveSettings(c) {
     const size = String(parseFloat(g(`size${r}`)));
     if (!(parseFloat(size) > 0 && parseFloat(size) <= 30) || next.prices[size]) return bad('Each size must be a different number of centimetres. Nothing was saved.');
     const row = S.tiers.map((_, i) => sen(g(`p${r}_${i}`)));
-    if (row.some((p) => !(p > 0))) return bad(`Every price for the ${size} cm row must be more than 0. Nothing was saved.`);
+    if (row.some((p) => !(p > 0))) return bad(`Every price for the ${size} inch row must be more than 0. Nothing was saved.`);
     next.sizes.push(size); next.prices[size] = row;
   }
   for (let i = 0; i < S.packs.length; i++) {
@@ -273,7 +273,7 @@ async function saveSettings(c) {
   }
   next.freeChanges = parseInt(g('freeChanges')); next.hdPrice = sen(g('hdPrice')); next.shipWest = sen(g('shipWest')); next.shipEast = sen(g('shipEast')); next.leadTime = cleanText(g('leadTime'), 80);
   if (!(next.freeChanges >= 0 && next.hdPrice >= 0 && next.shipWest >= 0 && next.shipEast >= 0)) return bad('Please check the numbers: one of them is missing. Nothing was saved.');
-  await c.q("INSERT INTO settings(k, v) VALUES('store', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", JSON.stringify(next));
+  await c.q("INSERT INTO settings(k, v) VALUES('store2', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", JSON.stringify(next));
   return back('/admin/settings?saved=1');
 }
 

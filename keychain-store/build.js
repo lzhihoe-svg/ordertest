@@ -33,7 +33,7 @@ const layout = (name, title, desc, body) => `<!doctype html>
 ${CONTRACT}
 <div class="banner" id="testbanner" hidden></div>
 <header class="bar"><div class="bar-in">
-  <a class="brand" href="/"><img src="/mark.svg" alt="" width="40" height="40"><b>Keychain Studio</b></a>
+  <a class="brand" href="/"><img src="/mark.svg" alt="" width="40" height="40"><b>Keychain <i>Studio</i></b></a>
   <nav class="nav" aria-label="Main">${NAV.map(([h, l]) => `<a href="${h}"${'/' + name === h ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
   <div class="bar-acts"><a class="btn ghost sm" id="acct" href="/login" aria-label="Sign in">${USER}<span>Sign in</span></a><a class="btn ghost sm cartbtn" href="/cart" aria-label="Cart">${CART}<span>Cart</span><b id="cartn" hidden>0</b></a></div>
 </div></header>
