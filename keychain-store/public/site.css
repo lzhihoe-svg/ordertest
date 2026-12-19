@@ -309,6 +309,7 @@ details.prices[open] summary::after{rotate:225deg;translate:0 2px}
 
 /* =====================  Cart, checkout, orders  ===================== */
 .cols{display:grid;gap:16px}
+.cols>.panel+.panel{margin-top:0}
 @media(min-width:900px){.cols{grid-template-columns:minmax(0,1fr) 380px;align-items:start}.cols>.summary{position:sticky;top:92px}}
 .cline{display:grid;grid-template-columns:88px minmax(0,1fr);gap:16px;padding:18px 0;border-bottom:1px solid var(--line)}
 .cline:first-of-type{padding-top:0}
