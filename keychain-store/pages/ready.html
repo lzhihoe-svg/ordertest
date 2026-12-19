@@ -1,0 +1,9 @@
+<!-- title: Ready-made acrylic keychain designs · Aramega | desc: Pick a ready-made acrylic keychain design, choose your size and quantity, and order. Or change the name and details to make it yours. -->
+<main class="page">
+  <div class="head"><h1>Ready-made designs</h1><p class="lead">Pick one and order it as it is, or change the name and details to make it yours.</p></div>
+  <div class="shots-grid flat" id="grid"></div>
+  <p class="center" style="margin-top:56px"><a class="btn go big" href="/design">Design your own, free</a></p>
+</main>
+<script>
+shop.readyGrid($('grid')).catch((e) => $('grid').append(el('p', { className: 'muted', textContent: e.message })));
+</script>

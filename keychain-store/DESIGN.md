@@ -152,3 +152,8 @@ The home page signature. The typed sentence sits in an ink bubble with white tex
 - **Don't** present a mockup as a photo of a finished keychain, or invent reviews, counts or testimonials.
 - **Don't** add step cards, feature grids, or bordered and shadowed cards.
 - **Don't** change the Aramega logo.
+
+## Later additions
+
+- Gallery tiles (`.shot`) carry a title (`h3`, 17px, weight 600) under the picture and no caption. The same tile is used on the home page (first 24) and on `/ready` (all, unstaggered with `.shots-grid.flat`).
+- Checkout summary lines (`.oline`) show a 64px rounded thumbnail of the customer's own design beside the line text and amount.

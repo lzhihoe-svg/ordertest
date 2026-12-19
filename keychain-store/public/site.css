@@ -48,8 +48,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .banner{background:var(--lilac);padding:7px 20px;text-align:center;font-size:13.5px;font-weight:500;color:var(--ink)}
 @media(max-width:720px){
   .bar-in{padding:10px 16px;gap:4px}
-  .brand span,.nav a:last-child,.bar-acts .btn span{display:none}
-  .nav a{padding:8px 10px}
+  .brand span,.brand b,.nav a:last-child,.bar-acts .btn span{display:none}
+  .nav a{padding:8px 9px;font-size:14.5px}
   .bar-acts .btn{padding:0 10px}
 }
 @media(max-width:430px){.brand b{display:none}}
@@ -145,17 +145,16 @@ textarea.flash{animation:flash .8s var(--ease)}
 @media(max-width:899px){.stage{max-width:min(100%,35svh)}.said{min-height:0;width:auto;margin:-26px 0 0;font-size:14.5px}.hero{padding-top:4px;gap:20px}.hero .lead{margin-top:12px}.hero-acts{margin-top:20px}}
 
 .shelf{margin-top:clamp(64px,9vw,120px)}
-.shelf>h2,.ask h2{font-size:clamp(28px,5vw,46px);letter-spacing:-.035em;max-width:16ch}
+.shelf h2,.ask h2{font-size:clamp(28px,5vw,46px);letter-spacing:-.035em;max-width:16ch}
 .shelf>p{color:var(--muted);margin-top:10px;font-size:17px}
 .shots-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 14px;margin-top:32px}
 .shot{display:block;text-decoration:none;color:var(--ink)}
 .shot img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:clamp(20px,3vw,32px);background:var(--tile);transition:transform .5s var(--ease),box-shadow .5s var(--ease)}
-.shot p{margin:12px 4px 0;font-size:14.5px;line-height:1.45;color:var(--muted);transition:color .3s var(--ease)}
+.shot h3{margin:12px 4px 0;font-size:17px;font-weight:600;letter-spacing:-.015em}
 @media(hover:hover){.shot:hover img{transform:translateY(-6px) rotate(-1.2deg);box-shadow:var(--lift)}
-.shot:nth-child(even):hover img{transform:translateY(-6px) rotate(1.2deg)}
-.shot:hover p{color:var(--ink)}}
+.shot:nth-child(even):hover img{transform:translateY(-6px) rotate(1.2deg)}}
 @media(min-width:700px){.shots-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 22px}}
-@media(min-width:1000px){.shots-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:44px 26px}.shot:nth-child(4n+2),.shot:nth-child(4n){translate:0 44px}.shelf{padding-bottom:44px}}
+@media(min-width:1000px){.shots-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:44px 26px}.shots-grid:not(.flat) .shot:nth-child(4n+2),.shots-grid:not(.flat) .shot:nth-child(4n){translate:0 44px}.shelf{padding-bottom:44px}}
 
 .ask{margin-top:clamp(72px,10vw,130px);padding:clamp(28px,6vw,64px);border-radius:clamp(28px,5vw,48px);background:var(--lilac)}
 .ask h2{max-width:none}
@@ -316,6 +315,13 @@ details.prices[open] summary::after{rotate:225deg;translate:0 2px}
 .olist a:hover b{text-decoration:underline}
 .olist small{color:var(--muted);grid-column:1}
 .olist .amt{grid-row:1/3;grid-column:2;text-align:right;display:grid;gap:4px;justify-items:end;font-weight:700;font-variant-numeric:tabular-nums}
+
+/* Order summary at checkout: every line shows the customer's own keychain picture. */
+.olines{display:grid;gap:12px;margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.oline{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;font-size:14.5px}
+.oline img,.oline .pic{width:64px;height:64px;border-radius:14px;background:var(--tile);object-fit:contain;display:grid;place-items:center;font:700 16px var(--display);color:var(--forest)}
+.oline .pic.txt{background:var(--lilac)}
+.oline b{font-variant-numeric:tabular-nums}
 
 /* Account */
 .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:22px 16px}

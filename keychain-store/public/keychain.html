@@ -23,7 +23,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 <div class="banner" id="testbanner" hidden></div>
 <header class="bar"><div class="bar-in">
   <a class="brand" href="/"><img src="/logo.png" alt="" width="40" height="40"><b>Aramega</b></a>
-  <nav class="nav" aria-label="Main"><a href="/design">Design</a><a href="/keychain" aria-current="page">Prices</a><a href="/contact">Contact</a></nav>
+  <nav class="nav" aria-label="Main"><a href="/design">Design</a><a href="/ready">Ready-made</a><a href="/keychain" aria-current="page">Prices</a><a href="/contact">Contact</a></nav>
   <div class="bar-acts"><a class="btn ghost sm" id="acct" href="/login" aria-label="Sign in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c.8-3.6 3.5-5.4 7-5.4s6.200 1.800 7 5.400"/></svg><span>Sign in</span></a><a class="btn ghost sm cartbtn" href="/cart" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.5l2.2 11h10.6L20.5 7H7"/><circle cx="9.5" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg><span>Cart</span><b id="cartn" hidden>0</b></a></div>
 </div></header>
 <main class="page">
@@ -36,7 +36,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
     <form class="calc" id="calc" novalidate>
       <h1>Acrylic keychain</h1>
       <p class="lead">Your design printed in full colour on clear acrylic, cut to its shape, with a metal keyring.</p>
-      <div class="chosen" id="chosen" hidden><img id="cimg" alt="Your design"><div><b>Your design</b><p id="cidea"></p></div></div>
+      <div class="chosen" id="chosen" hidden><img id="cimg" alt="Your design"><div><b>Your design</b><p id="cidea"></p><a class="small" id="cedit">Change this design</a></div></div>
       <div id="pickwrap" hidden><span class="q">Which design?</span><div class="picker" id="picker"></div></div>
       <span class="q" id="sizeq">Size, longest side</span>
       <fieldset class="sizes" id="sizes" aria-labelledby="sizeq"></fieldset>
@@ -100,13 +100,18 @@ shop.boot.then(async (c) => {
 
   function choose(d) {
     design = d;
-    $('chosen').hidden = false; $('cimg').src = d.img; $('cidea').textContent = d.idea;
+    $('chosen').hidden = false; $('cimg').src = d.img; $('cidea').textContent = d.idea; $('cedit').href = '/design?d=' + d.id;
+    $('main').src = d.img; $('main').alt = 'Your keychain design'; document.querySelectorAll('#thumbs button').forEach((x) => x.setAttribute('aria-pressed', false));
     $('add').hidden = false; $('start').hidden = true;
     $('calcnote').textContent = 'You can change size and quantity in your cart.';
     document.querySelectorAll('#picker button').forEach((b) => b.classList.toggle('on', b.dataset.id === d.id));
   }
+  // Arriving from a ready-made design: it becomes one of this customer's designs first.
+  const q = new URLSearchParams(location.search);
+  let want = q.get('d');
+  if (q.get('ready')) { try { want = (await shop.api('/api/ready', { slug: q.get('ready') })).design.id; history.replaceState(null, '', '/keychain?d=' + want); } catch (err) { shop.show($('msg'), err.message); } }
   const { designs } = await shop.api('/api/designs').catch(() => ({ designs: [] }));
-  const want = new URLSearchParams(location.search).get('d'), picked = designs.find((d) => d.id === want);
+  const picked = designs.find((d) => d.id === want);
   if (designs.length > 1 || (designs.length && !picked)) {
     $('pickwrap').hidden = false;
     $('picker').replaceChildren(...designs.slice(0, 12).map((d) => { const b = el('button', { type: 'button', title: d.idea, onclick: () => choose(d) }, el('img', { src: d.img, alt: d.idea, loading: 'lazy' })); b.dataset.id = d.id; return b; }));
@@ -124,6 +129,6 @@ shop.boot.then(async (c) => {
 });
 </script>
 <footer class="foot"><div>Aramega Textile Sdn Bhd. Pictures on this site are mockups from our designer. We confirm the final artwork with you before making it.</div>
-<nav aria-label="Footer"><a href="/keychain">Prices</a><a href="/contact">Contact us</a><a href="/terms">Terms</a><a href="/account">My account</a><a data-wa href="https://wa.me/60122385365" target="_blank" rel="noopener">WhatsApp</a></nav></footer>
+<nav aria-label="Footer"><a href="/ready">Ready-made designs</a><a href="/keychain">Prices</a><a href="/contact">Contact us</a><a href="/terms">Terms</a><a href="/account">My account</a><a data-wa href="https://wa.me/60122385365" target="_blank" rel="noopener">WhatsApp</a></nav></footer>
 </body>
 </html>

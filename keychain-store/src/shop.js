@@ -5,6 +5,7 @@
 //   /api/boot                 settings, prices and the signed-in customer
 //   /api/signup|login|logout  accounts (a visitor is a guest account until they sign up)
 //   /api/generate|adjust      new mockup / change to a mockup (same design rules as the Acrylic Studio)
+//   /api/ready                the ready-made designs (GET), or take one as your own design (POST)
 //   /api/cart..., /api/checkout, /api/pay   cart, order, payment (mock for now: see pay())
 //   /img/<id>.jpg, /d/<id>    watermarked picture and its public share page
 //   /admin ...                back end behind the admin PIN: orders, print files, customers, messages, prices
@@ -13,6 +14,7 @@
 // Image service: Seedream on BytePlus ModelArk when the ARK_API_KEY secret is set, otherwise OpenAI (OPENAI_API_KEY).
 // With no key the site runs in preview mode with placeholder drawings, so the whole flow can still be tried.
 
+import { READY } from './ready.js';
 import { DurableObject } from 'cloudflare:workers';
 import { adminRoutes } from './admin.js';
 
@@ -401,6 +403,28 @@ async function picture(c, { idea, changes = [], parent = null, source = null, ch
   return json({ design: { id, idea, changes, hd: false, b64, mime, share: `${c.url.origin}/d/${id}` }, credits: u.credits, demo: !connected(env) });
 }
 
+// A ready-made design chosen from the shop. It becomes one of the customer's own designs, so it can be
+// ordered, changed or bought in Full HD like any other. Picking one is free and uses no changes.
+async function readyPick(c, b) {
+  const item = READY.find(([slug]) => slug === b.slug);
+  if (!item) return json({ error: 'That design was not found.' }, 404);
+  const user = await ensureUser(c), parent = `ready:${item[0]}`;
+  const had = await c.one('SELECT * FROM designs WHERE user_id = ? AND parent = ?', user.id, parent);
+  if (had) { // already taken, and its picture is still kept
+    const kept = await c.env.KV.get(`wm:${had.id}`, 'stream');
+    if (kept) { kept.cancel(); return json({ design: designOut(had, c.url.origin) }); }
+  }
+  const r = await c.env.ASSETS.fetch(new Request(new URL(`/photos/${item[0]}.jpg`, c.url)));
+  if (!r.ok) return json({ error: 'That design is not available right now.' }, 404);
+  const bytes = await r.arrayBuffer(), id = newId();
+  await Promise.all([
+    c.env.KV.put(`img:${id}`, bytes, { expirationTtl: IMAGE_TTL, metadata: { mime: 'image/jpeg' } }),
+    c.env.KV.put(`wm:${id}`, bytes, { expirationTtl: IMAGE_TTL }),
+  ]);
+  await c.q('INSERT INTO designs(id, user_id, idea, changes, parent, mime, created) VALUES(?,?,?,?,?,?,?)', id, user.id, `Ready-made design: ${item[1]}`, '[]', parent, 'image/jpeg', new Date().toISOString());
+  return json({ design: designOut(await c.one('SELECT * FROM designs WHERE id = ?', id), c.url.origin) });
+}
+
 async function generate(c, b) {
   const idea = cleanText(b.idea, 500);
   if (idea.length < 5) return json({ error: 'Please describe your design idea first.' }, 400);
@@ -653,6 +677,7 @@ async function api(c) {
     if (path === '/api/profile') return signedIn() ? profile(c, b) : needLogin();
     if (path === '/api/password') return signedIn() ? password(c, b) : needLogin();
     if (path === '/api/generate') return generate(c, b);
+    if (path === '/api/ready') return readyPick(c, b);
     if (path === '/api/adjust') return adjust(c, b);
     if (path === '/api/cart/add') return cartAdd(c, b);
     if (path === '/api/cart/update') return cartUpdate(c, b);
@@ -661,6 +686,7 @@ async function api(c) {
     if (path === '/api/contact') return contactMessage(c, b);
     return json({ error: 'Not found.' }, 404);
   }
+  if (path === '/api/ready') return json({ ready: READY.map(([slug, title]) => ({ slug, title, img: `/photos/${slug}.jpg` })) });
   if (path === '/api/cart') return json(await cartView(c));
   if (path === '/api/designs') {
     const rows = c.user ? await c.q('SELECT * FROM designs WHERE user_id = ? ORDER BY created DESC LIMIT 60', c.user.id) : [];

@@ -25,7 +25,7 @@
     </div>
     <div class="panel summary">
       <h2>Your order</h2>
-      <div id="items" class="stack small" style="margin-bottom:14px"></div>
+      <div id="items" class="olines"></div>
       <div class="sum"><div><span>Subtotal</span><b id="sub"></b></div><div id="shiprow"><span>Delivery</span><b id="shipv"></b></div><div class="big"><span>Total</span><span id="total"></span></div></div>
       <p class="msg" id="msg" role="alert"></p>
       <button class="btn go big block" id="go">Continue to payment</button>
@@ -44,7 +44,9 @@ shop.boot.then(async (c) => {
   for (const k of ['line1', 'line2', 'postcode', 'city', 'state']) $(k).value = a[k] || '';
   $('courierp').textContent = shop.money(c.shipWest) + ' Peninsular Malaysia, ' + shop.money(c.shipEast) + ' Sabah, Sarawak and Labuan';
   $('delivery').hidden = $('shiprow').hidden = !cart.physical;
-  $('items').replaceChildren(...cart.lines.map((l) => el('div', { className: 'spread' }, el('span', { textContent: (l.kind === 'hd' ? '' : l.qty.toLocaleString('en-MY') + ' × ') + l.title }), el('b', { textContent: shop.money(l.total) }))));
+  $('items').replaceChildren(...cart.lines.map((l) => el('div', { className: 'oline' },
+    l.designId ? el('img', { src: '/img/' + l.designId + '.jpg', alt: 'Your keychain design' }) : el('div', { className: 'pic txt', textContent: '+' + l.n }),
+    el('span', { textContent: (l.kind === 'hd' ? '' : l.qty.toLocaleString('en-MY') + ' × ') + l.title }), el('b', { textContent: shop.money(l.total) }))));
   $('sub').textContent = shop.money(cart.subtotal);
   const method = () => document.querySelector('[name=method]:checked').value;
   function totals() {

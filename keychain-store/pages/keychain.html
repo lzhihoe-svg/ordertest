@@ -9,7 +9,7 @@
     <form class="calc" id="calc" novalidate>
       <h1>Acrylic keychain</h1>
       <p class="lead">Your design printed in full colour on clear acrylic, cut to its shape, with a metal keyring.</p>
-      <div class="chosen" id="chosen" hidden><img id="cimg" alt="Your design"><div><b>Your design</b><p id="cidea"></p></div></div>
+      <div class="chosen" id="chosen" hidden><img id="cimg" alt="Your design"><div><b>Your design</b><p id="cidea"></p><a class="small" id="cedit">Change this design</a></div></div>
       <div id="pickwrap" hidden><span class="q">Which design?</span><div class="picker" id="picker"></div></div>
       <span class="q" id="sizeq">Size, longest side</span>
       <fieldset class="sizes" id="sizes" aria-labelledby="sizeq"></fieldset>
@@ -73,13 +73,18 @@ shop.boot.then(async (c) => {
 
   function choose(d) {
     design = d;
-    $('chosen').hidden = false; $('cimg').src = d.img; $('cidea').textContent = d.idea;
+    $('chosen').hidden = false; $('cimg').src = d.img; $('cidea').textContent = d.idea; $('cedit').href = '/design?d=' + d.id;
+    $('main').src = d.img; $('main').alt = 'Your keychain design'; document.querySelectorAll('#thumbs button').forEach((x) => x.setAttribute('aria-pressed', false));
     $('add').hidden = false; $('start').hidden = true;
     $('calcnote').textContent = 'You can change size and quantity in your cart.';
     document.querySelectorAll('#picker button').forEach((b) => b.classList.toggle('on', b.dataset.id === d.id));
   }
+  // Arriving from a ready-made design: it becomes one of this customer's designs first.
+  const q = new URLSearchParams(location.search);
+  let want = q.get('d');
+  if (q.get('ready')) { try { want = (await shop.api('/api/ready', { slug: q.get('ready') })).design.id; history.replaceState(null, '', '/keychain?d=' + want); } catch (err) { shop.show($('msg'), err.message); } }
   const { designs } = await shop.api('/api/designs').catch(() => ({ designs: [] }));
-  const want = new URLSearchParams(location.search).get('d'), picked = designs.find((d) => d.id === want);
+  const picked = designs.find((d) => d.id === want);
   if (designs.length > 1 || (designs.length && !picked)) {
     $('pickwrap').hidden = false;
     $('picker').replaceChildren(...designs.slice(0, 12).map((d) => { const b = el('button', { type: 'button', title: d.idea, onclick: () => choose(d) }, el('img', { src: d.img, alt: d.idea, loading: 'lazy' })); b.dataset.id = d.id; return b; }));

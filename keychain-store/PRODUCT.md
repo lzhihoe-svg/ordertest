@@ -42,3 +42,10 @@ You do not need artwork or a designer: you describe the keychain in plain words 
 2. Show the keychain, not a description of it.
 3. Free to try is the invitation; prices appear when the customer is choosing what to buy.
 4. Plain words a first-time buyer understands.
+
+## How customers buy (owner, 19 Dec 2026)
+
+- The shop sells AI-generated pictures as keychains. Most customers play with the prompt first; price, cart and checkout come after they have a design they like. Do not put prices or ordering in front of the designer.
+- Wherever an order line is shown (cart, checkout summary, order page, back end), the picture is the customer's own generated keychain.
+- The home page shows many keychain pictures. Pictures carry a short title, never a descriptive caption.
+- Ready-made designs: a catalogue page (`/ready`) of designs customers can pick and order as they are, or change. The owner is aiming for about 100. The list is `src/ready.js`, pictures in `public/photos/`.

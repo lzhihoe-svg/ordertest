@@ -15,6 +15,7 @@ The design rules (prompts, flag rule, watermark, print-file tools) are carried o
 | `/` | Home |
 | `/design` | The designer |
 | `/keychain` | Product page with the price calculator |
+| `/ready` | Ready-made designs to pick and order. The list is `src/ready.js`; pictures are `public/photos/<slug>.jpg` |
 | `/cart`, `/checkout`, `/pay`, `/order` | Cart, checkout, payment, order status |
 | `/login`, `/account` | Sign in or create an account; designs, changes left, orders, details |
 | `/contact`, `/terms` | Contact us; terms and conditions |

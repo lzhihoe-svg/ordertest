@@ -16,8 +16,7 @@
   </section>
 
   <section class="shelf">
-    <h2>Not sure what to make?</h2>
-    <p>Tap a keychain to start from its idea, then make it yours.</p>
+    <div class="spread"><h2>Or pick one that is ready</h2><a class="btn" href="/ready" id="all">See all designs</a></div>
     <div class="shots-grid" id="grid"></div>
   </section>
 
@@ -33,23 +32,7 @@
   </section>
 </main>
 <script>
-// Each picture and an idea that describes it. Tapping one opens the designer with that idea filled in.
-const SHOTS = [
-  ['milo', "A golden retriever puppy sitting among soft leaves, with the name 'Milo'."],
-  ['hafiz-nadia', "Wedding door gift: two gold rings in a wreath of white flowers, with 'Hafiz & Nadia' and the date 12.12.2027."],
-  ['kopi-pagi', "Company keychain for a coffee shop called 'Kopi Pagi' with a smiling cup of coffee."],
-  ['aisyah', "The name 'AISYAH' in elegant navy lettering with small stars and a tiny crown on top."],
-  ['durian', "A half-opened golden durian wearing a crown, with the words 'King of Fruits'."],
-  ['baby-adam', "Baby announcement: a tiny baby footprint with a ribbon in soft blue, with the name 'Baby Adam'."],
-  ['boss-car', "A red classic sports car with the number plate 'BOSS 1'."],
-  ['teh-tarik', "A glass of teh tarik with foam on top, with the words 'Teh Tarik Time'."],
-  ['nasi-lemak', "A plate of nasi lemak with a fried egg, with the words 'Nasi Lemak Lover'."],
-  ['roti-mama', "Company keychain for a bakery called 'Roti Mama' with a croissant."],
-  ['mochi', "A corgi wearing sunglasses and a red scarf, with the name 'Mochi'."],
-  ['mimi', "A grey cat holding a cup of bubble tea, with the name 'Mimi' underneath."],
-];
-$('grid').append(...SHOTS.map(([f, idea]) => el('a', { className: 'shot', href: '/design?idea=' + encodeURIComponent(idea) },
-  el('img', { src: '/photos/' + f + '.jpg', width: 720, height: 720, loading: 'lazy', alt: 'Acrylic keychain mockup: ' + idea }), el('p', { textContent: idea }))));
+shop.readyGrid($('grid'), 24).then((n) => ($('all').textContent = 'See all ' + n + ' designs')).catch(() => {});
 
 // The first screen: the sentence is typed, then its keychain appears. Still when motion is turned down.
 const HERO = ["A chubby orange cat holding a cup of bubble tea, with the name 'Oyen' underneath.", "Wedding door gift: two gold rings and pink roses, with 'Hafiz & Nadia' and the words 'Thank you'."];
