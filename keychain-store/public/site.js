@@ -51,7 +51,7 @@ const shop = {
         const c = el('canvas', { width: 2048, height: 2048 }); c.getContext('2d').drawImage(img, 0, 0, 2048, 2048);
         blob = await new Promise((ok) => c.toBlob(ok, 'image/png'));
       } else blob = await (await fetch('data:image/png;base64,' + b64)).blob();
-      const a = el('a', { href: URL.createObjectURL(blob), download: 'aramega-keychain-' + id + '-fullhd.png' }); a.click();
+      const a = el('a', { href: URL.createObjectURL(blob), download: 'keychain-studio-' + id + '-fullhd.png' }); a.click();
       btn.textContent = 'Downloaded. Tap to download again';
     } catch (e) { btn.textContent = label; alert(e.message); }
     btn.disabled = false;
@@ -63,7 +63,7 @@ shop.boot.then((c) => {
   const ready = () => {
     if (c.user && !c.user.guest) { $('acct').href = '/account'; $('acct').lastChild.textContent = 'My account'; $('acct').setAttribute('aria-label', 'My account'); }
     if (c.cart) { $('cartn').textContent = c.cart; $('cartn').hidden = false; }
-    document.querySelectorAll('[data-wa]').forEach((a) => (a.href = shop.wa(a.dataset.wa || 'Hi Aramega, I have a question about your acrylic keychains.')));
+    document.querySelectorAll('[data-wa]').forEach((a) => (a.href = shop.wa(a.dataset.wa || 'Hi Keychain Studio, I have a question about your acrylic keychains.')));
     const b = $('testbanner'), notes = [];
     if (c.demo) notes.push('Preview: designs are sample drawings for now.');
     if (c.testPay) notes.push('Test checkout: no money is taken.');

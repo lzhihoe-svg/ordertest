@@ -49,3 +49,10 @@ You do not need artwork or a designer: you describe the keychain in plain words 
 - Wherever an order line is shown (cart, checkout summary, order page, back end), the picture is the customer's own generated keychain.
 - The home page shows many keychain pictures. Pictures carry a short title, never a descriptive caption.
 - Ready-made designs: a catalogue page (`/ready`) of designs customers can pick and order as they are, or change. The owner is aiming for about 100. The list is `src/ready.js`, pictures in `public/photos/`.
+
+## Brand and rules update (owner, 20 Dec 2026)
+
+- The site is called KEYCHAIN STUDIO, not Aramega. Aramega Textile Sdn Bhd stays only as the company that runs it (footer, terms, contact). The Aramega logo is no longer used; the mark is `public/mark.svg`.
+- Theme: lime green fading to white, as a gradient. This replaces the lilac palette.
+- New customers get 3 free changes (was 5). More changes are sold after that.
+- The keychain page starts at quantity 1 and shows the price for 1.

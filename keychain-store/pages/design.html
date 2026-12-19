@@ -1,4 +1,4 @@
-<!-- title: Design your acrylic keychain · Aramega | desc: Describe your idea and see a mockup of your custom acrylic keychain in under a minute. Change it until it is right, then order it. -->
+<!-- title: Design your acrylic keychain · Keychain Studio | desc: Describe your idea and see a mockup of your custom acrylic keychain in under a minute. Change it until it is right, then order it. -->
 <script src="/ideas.js"></script>
 <main class="studio">
   <form id="f" novalidate>
@@ -51,7 +51,7 @@
       </div>
       <div class="hdrow">
         <button class="btn block" id="hd" type="button"></button>
-        <small id="hdnote">The free download carries the Aramega watermark.</small>
+        <small id="hdnote">The free download carries the Keychain Studio watermark.</small>
       </div>
       <a class="walink" id="wa" target="_blank" rel="noopener">Have a question? Ask us on WhatsApp</a>
     </div>
@@ -69,7 +69,7 @@ $('rand').addEventListener('click', (e) => {
   e.currentTarget.classList.toggle('spin');
 });
 
-// Watermark: every picture the customer sees, downloads free or shares has ARAMEGA across it.
+// Watermark: every picture the customer sees, downloads free or shares has KEYCHAIN STUDIO across it.
 // The clean picture is kept for production in the back end, and for the paid Full HD download.
 async function watermark(b64, mime) {
   const img = new Image(); img.src = 'data:' + mime + ';base64,' + b64; await img.decode();
@@ -81,9 +81,9 @@ async function watermark(b64, mime) {
   x.translate(w / 2, h / 2); x.rotate(-Math.PI / 4);
   x.font = `800 ${Math.round(46 * u)}px "Bricolage Grotesque", system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.fillStyle = 'rgba(255,255,255,.3)'; x.strokeStyle = 'rgba(18,20,15,.07)'; x.lineWidth = 1.5 * u;
-  const stepX = 330 * u, stepY = 120 * u, reach = Math.hypot(w, h) / 2;
+  const stepX = 560 * u, stepY = 120 * u, reach = Math.hypot(w, h) / 2;
   for (let row = -Math.ceil(reach / stepY), y; (y = row * stepY) <= reach; row++)
-    for (let tx = -reach - (row % 2 ? stepX / 2 : 0); tx <= reach + stepX; tx += stepX) { x.strokeText('ARAMEGA', tx, y); x.fillText('ARAMEGA', tx, y); }
+    for (let tx = -reach - (row % 2 ? stepX / 2 : 0); tx <= reach + stepX; tx += stepX) { x.strokeText('KEYCHAIN STUDIO', tx, y); x.fillText('KEYCHAIN STUDIO', tx, y); }
   return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('Could not prepare the picture. Please try again.'))), 'image/jpeg', 0.9));
 }
 
@@ -113,10 +113,10 @@ function showDesign(d, url) {
   $('frame').replaceChildren(el('img', { src: url, alt: 'Mockup of your acrylic keychain' }));
   $('acts').hidden = false;
   $('order').href = '/keychain?d=' + d.id;
-  $('dl').href = url; $('dl').download = 'aramega-keychain-' + d.id + '.jpg';
+  $('dl').href = url; $('dl').download = 'keychain-studio-' + d.id + '.jpg';
   $('hd').textContent = d.hd ? 'Download Full HD, no watermark' : 'Full HD, no watermark · ' + shop.money(shop.cfg.hdPrice);
-  $('hdnote').textContent = d.hd ? 'You own the Full HD file for this design.' : 'The free download carries the Aramega watermark.';
-  $('wa').href = shop.wa(['Hi Aramega, I have a question about this acrylic keychain design.', 'Design: ' + d.share, 'Idea: ' + d.idea, ...(d.changes || []).map((c) => 'Changed: ' + c)].join('\n'));
+  $('hdnote').textContent = d.hd ? 'You own the Full HD file for this design.' : 'The free download carries the Keychain Studio watermark.';
+  $('wa').href = shop.wa(['Hi Keychain Studio, I have a question about this acrylic keychain design.', 'Design: ' + d.share, 'Idea: ' + d.idea, ...(d.changes || []).map((c) => 'Changed: ' + c)].join('\n'));
   $('change').value = '';
   $('rs').textContent = 'Like it? Order it. Almost right? Change one small thing below.';
   history.replaceState(null, '', '/design?d=' + d.id);

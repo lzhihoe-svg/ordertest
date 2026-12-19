@@ -1,14 +1,14 @@
 // Back end at /admin, behind the admin PIN: orders, print files, customers, messages, prices and settings.
 import { json, esc, money, cleanText, settings, DEFAULTS, STATUSES, keep, IMAGE_TTL, seedream, connected, newImage, editImage, readImage, artPrompt } from './shop.js';
 
-const HEAD = '<link rel="icon" href="/favicon.png"><link rel="stylesheet" href="/site.css">';
+const HEAD = '<link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/site.css">';
 const NAV = [['/admin', 'Orders'], ['/admin/customers', 'Customers'], ['/admin/messages', 'Messages'], ['/admin/settings', 'Prices and settings']];
 
 function page(c, title, body, status = 200) {
   const nav = NAV.map(([href, label]) => `<a href="${href}"${href === c.section ? ' class="on" aria-current="page"' : ''}>${label}${href === '/admin/messages' && c.unread ? ` <b>${c.unread}</b>` : ''}</a>`).join('');
   return new Response(
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} · Aramega keychain store</title>${HEAD}</head><body class="admin">
-<header class="bar"><div class="bar-in"><a class="brand" href="/admin"><img src="/logo.png" alt="" width="40" height="40"><div><b>Aramega</b><span>Keychain store back end</span></div></a><div class="bar-acts"><a class="btn ghost sm" href="/" target="_blank" rel="noopener">View shop</a><a class="btn ghost sm" href="/admin/logout">Log out</a></div></div></header>
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} · Keychain Studio back end</title>${HEAD}</head><body class="admin">
+<header class="bar"><div class="bar-in"><a class="brand" href="/admin"><img src="/mark.svg" alt="" width="40" height="40"><div><b>Keychain Studio</b><span>Back end</span></div></a><div class="bar-acts"><a class="btn ghost sm" href="/" target="_blank" rel="noopener">View shop</a><a class="btn ghost sm" href="/admin/logout">Log out</a></div></div></header>
 <main><nav class="tabs" aria-label="Back end sections">${nav}</nav>${body}</main></body></html>`,
     { status, headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store' } }
   );
@@ -29,7 +29,7 @@ const adminPin = (env) => String(env.ADMIN_PIN || '').trim();
 const sessionToken = (env) => sha(`aramega-keychain-admin:${adminPin(env)}`);
 
 const loginPage = (message = '', status = 200) =>
-  bare('Back end login', `<main class="login"><div class="card"><img src="/logo.png" alt="Aramega" width="84" height="84"><h1>Keychain store</h1><p class="sub">Enter the admin PIN to see orders.</p>
+  bare('Back end login', `<main class="login"><div class="card"><img src="/mark.svg" alt="" width="84" height="84"><h1>Keychain store</h1><p class="sub">Enter the admin PIN to see orders.</p>
 <form method="post" action="/admin/login"><input name="pin" type="password" inputmode="numeric" autocomplete="current-password" aria-label="Admin PIN" required autofocus>
 <button class="btn go block">Open back end</button></form>${message ? `<p class="st err" role="alert">${esc(message)}</p>` : ''}</div></main>`, status);
 
@@ -51,7 +51,7 @@ const WA_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentCo
 function customerWa(c, o, contact) {
   const digits = String(contact.phone || '').replace(/\D/g, '').replace(/^0/, '60');
   if (!digits) return '';
-  return `https://wa.me/${digits}?text=${encodeURIComponent(`Hi ${contact.name}, this is Aramega about your keychain order ${o.no}.\n`)}`;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(`Hi ${contact.name}, this is Keychain Studio about your keychain order ${o.no}.\n`)}`;
 }
 const itemLine = (it) => (it.kind === 'keychain' ? `${it.qty} × keychain ${it.size} cm` : it.kind === 'credits' ? `${it.qty} × ${it.n} extra changes` : 'Full HD download');
 

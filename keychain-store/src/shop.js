@@ -86,7 +86,7 @@ export const money = (env, sen) => `${env.CURRENCY || 'RM'}${(sen / 100).toLocal
 // All amounts are in sen. The keychain prices below are PLACEHOLDERS until Aramega sets the real ones.
 
 export const DEFAULTS = {
-  freeChanges: 5, // free changes or re-prompts every new customer gets (the first design is free on top)
+  freeChanges: 3, // free changes or re-prompts every new customer gets (the first design is free on top)
   packs: [{ n: 5, price: 200 }, { n: 10, price: 400 }], // extra changes
   hdPrice: 200, // Full HD download without watermark
   sizes: ['4', '5', '6', '7', '8'], // longest side, cm
@@ -504,9 +504,9 @@ async function designPage(c, id) {
   const rows = [['Idea', d.idea], ...parse(d.changes, []).map((x) => ['Changed', x])].map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('');
   return new Response(
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>Keychain design · Aramega</title><meta property="og:title" content="Acrylic keychain design · Aramega"><meta property="og:description" content="${esc(d.idea)}"><meta property="og:image" content="${c.url.origin}/img/${id}.jpg">
-<link rel="icon" href="/favicon.png"><link rel="stylesheet" href="/site.css"></head><body class="admin">
-<header class="bar"><div class="bar-in"><a class="brand" href="/"><img src="/logo.png" alt="" width="40" height="40"><b>Aramega</b></a><div class="bar-acts"><a class="btn go sm" href="/design">Design your own</a></div></div></header>
+<title>Keychain design · Keychain Studio</title><meta property="og:title" content="Acrylic keychain design · Keychain Studio"><meta property="og:description" content="${esc(d.idea)}"><meta property="og:image" content="${c.url.origin}/img/${id}.jpg">
+<link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/site.css"></head><body class="admin">
+<header class="bar"><div class="bar-in"><a class="brand" href="/"><img src="/mark.svg" alt="" width="40" height="40"><b>Keychain Studio</b></a><div class="bar-acts"><a class="btn go sm" href="/design">Design your own</a></div></div></header>
 <main class="share"><div class="card"><img src="/img/${id}.jpg" alt="Acrylic keychain design mockup"><table>${rows}</table></div></main></body></html>`,
     { headers: { 'content-type': 'text/html;charset=utf-8' } }
   );

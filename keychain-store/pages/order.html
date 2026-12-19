@@ -1,4 +1,4 @@
-<!-- title: Your order · Aramega Acrylic Keychains | desc: The details and status of your keychain order. -->
+<!-- title: Your order · Keychain Studio | desc: The details and status of your keychain order. -->
 <main class="page slim">
   <div id="thanks" class="okmsg" hidden></div>
   <div class="head spread"><h1 id="h">Order</h1><span class="tag" id="status"></span></div>
@@ -16,7 +16,7 @@ shop.boot.then(async (c) => {
   const q = new URLSearchParams(location.search);
   let o;
   try { ({ order: o } = await shop.api('/api/order/' + (q.get('no') || ''))); } catch { return location.replace('/account'); }
-  $('h').textContent = 'Order ' + o.no; document.title = 'Order ' + o.no + ' · Aramega';
+  $('h').textContent = 'Order ' + o.no; document.title = 'Order ' + o.no + ' · Keychain Studio';
   $('status').textContent = o.statusLabel; $('status').classList.add(o.status);
   if (q.get('paid') && o.status !== 'pending') {
     const backTo = sessionStorage.getItem('backTo'); sessionStorage.removeItem('backTo');
@@ -39,7 +39,7 @@ shop.boot.then(async (c) => {
     o.physical ? ['Production', c.leadTime[0].toUpperCase() + c.leadTime.slice(1)] : null,
     o.tracking ? ['Tracking number', o.tracking] : null, o.note ? ['Your note', o.note] : null, ['Contact', o.contact.name + ' · ' + o.contact.phone]].filter(Boolean);
   $('details').replaceChildren(...rows.map(([k, v]) => el('tr', {}, el('th', { textContent: k }), el('td', { textContent: v }))));
-  $('wa').href = shop.wa('Hi Aramega, I have a question about my keychain order ' + o.no + '.');
+  $('wa').href = shop.wa('Hi Keychain Studio, I have a question about my keychain order ' + o.no + '.');
   $('body').hidden = false;
 });
 </script>

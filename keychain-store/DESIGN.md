@@ -157,3 +157,6 @@ The home page signature. The typed sentence sits in an ink bubble with white tex
 
 - Gallery tiles (`.shot`) carry a title (`h3`, 17px, weight 600) under the picture and no caption. The same tile is used on the home page (first 24) and on `/ready` (all, unstaggered with `.shots-grid.flat`).
 - Checkout summary lines (`.oline`) show a 64px rounded thumbnail of the customer's own design beside the line text and amount.
+
+- Theme change (owner request): the lilac ground and violet ink are replaced. The page ground is a lime-to-white vertical gradient set on `body`; ink is a green-black; the soft fill tokens (`--lilac`, `--lilac-deep`, names kept) are now soft limes. Panels carry a 1px line ring so white sits clearly on the near-white ground. The header is no longer sticky, so the gradient reads unbroken. The "One Lime" rule above no longer applies; the main action is still the solid lime pill.
+- Brand: the wordmark is "KEYCHAIN STUDIO" in uppercase display type beside `public/mark.svg` (dark tile, lime keyring star).

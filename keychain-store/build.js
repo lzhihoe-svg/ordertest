@@ -9,7 +9,7 @@ const NAV = [['/design', 'Design'], ['/ready', 'Ready-made'], ['/keychain', 'Pri
 // The direction this site is built to. Kept in the page so it can be checked against what ships.
 const CONTRACT = `<!--
 THESIS: One sentence becomes one keychain. The site shows keychain pictures beside the sentences that describe them, and refuses the feature-list shop page: no step cards, no price table up front.
-OWN-WORLD: Lilac-haze ground, deep violet ink, white rounded picture tiles, pill controls. The logo lime appears only on the main action. Bricolage Grotesque display, Figtree text. A dark message bubble carries the typed sentence.
+OWN-WORLD: Lime-to-white gradient ground, green-black ink, white rounded picture tiles, pill controls. Bricolage Grotesque display, Figtree text. A dark message bubble carries the typed sentence.
 STORY: The visitor sees a keychain and the sentence behind it, understands they can type their own, and taps Design yours.
 FIRST VIEWPORT: Large display line and one lime button on the left; a big square keychain picture on the right with the typed sentence overlapping its lower corner. On phones the picture leads.
 FORM: The Gallery, first on the list. Seed 79889778.
@@ -21,10 +21,10 @@ const layout = (name, title, desc, body) => `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f1eefa">
+<meta name="theme-color" content="#d6f0aa">
 <title>${title}</title>
 <meta name="description" content="${desc}">
-<link rel="icon" href="/favicon.png">
+<link rel="icon" href="/mark.svg">
 <link rel="preload" href="/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site.css">
 <script src="/site.js"></script>
@@ -33,12 +33,12 @@ const layout = (name, title, desc, body) => `<!doctype html>
 ${CONTRACT}
 <div class="banner" id="testbanner" hidden></div>
 <header class="bar"><div class="bar-in">
-  <a class="brand" href="/"><img src="/logo.png" alt="" width="40" height="40"><b>Aramega</b></a>
+  <a class="brand" href="/"><img src="/mark.svg" alt="" width="40" height="40"><b>Keychain Studio</b></a>
   <nav class="nav" aria-label="Main">${NAV.map(([h, l]) => `<a href="${h}"${'/' + name === h ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
   <div class="bar-acts"><a class="btn ghost sm" id="acct" href="/login" aria-label="Sign in">${USER}<span>Sign in</span></a><a class="btn ghost sm cartbtn" href="/cart" aria-label="Cart">${CART}<span>Cart</span><b id="cartn" hidden>0</b></a></div>
 </div></header>
 ${body.replaceAll('{{WA}}', WA).trim()}
-<footer class="foot"><div>Aramega Textile Sdn Bhd. Pictures on this site are mockups from our designer. We confirm the final artwork with you before making it.</div>
+<footer class="foot"><div>Keychain Studio is run by Aramega Textile Sdn Bhd. Pictures on this site are mockups from our designer. We confirm the final artwork with you before making it.</div>
 <nav aria-label="Footer"><a href="/ready">Ready-made designs</a><a href="/keychain">Prices</a><a href="/contact">Contact us</a><a href="/terms">Terms</a><a href="/account">My account</a><a data-wa href="https://wa.me/60122385365" target="_blank" rel="noopener">WhatsApp</a></nav></footer>
 </body>
 </html>
