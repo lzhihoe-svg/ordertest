@@ -159,10 +159,7 @@ textarea.flash{animation:flash .8s var(--ease)}
 @media(min-width:1000px){.shots-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:44px 26px}.shots-grid:not(.flat) .shot:nth-child(4n+2),.shots-grid:not(.flat) .shot:nth-child(4n){translate:0 44px}.shelf{padding-bottom:44px}}
 
 /* Home, below the gallery: three plain steps, an occasion feature, and a dark band about how it is made. */
-.divide{display:flex;align-items:center;gap:clamp(16px,3vw,36px);margin:clamp(56px,7vw,96px) 0 0;color:var(--ink)}
-.divide::before,.divide::after{content:"";flex:1;height:6px;background:radial-gradient(circle,var(--ink) 1.6px,transparent 2px) 0 50%/12px 6px repeat-x;opacity:.45}
-.divide svg{flex:none;width:clamp(150px,18vw,200px);height:auto}
-.divide .f{fill:#c1e788}
+.divide{height:6px;margin:clamp(56px,7vw,96px) 0 0;background:radial-gradient(circle,var(--ink) 1.6px,transparent 2px) 0 50%/12px 6px repeat-x;opacity:.45}
 .steps{margin-top:clamp(28px,3.5vw,44px);text-align:center}
 .steps h2{font-size:clamp(28px,5vw,46px);letter-spacing:-.035em}
 .how{list-style:none;counter-reset:how;margin:clamp(32px,4vw,52px) 0 0;padding:0;display:grid;gap:36px}
