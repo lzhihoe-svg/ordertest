@@ -48,6 +48,13 @@ npx wrangler deploy
 
 Or connect this folder in the Cloudflare dashboard (Workers, import a repository, root directory `keychain-store`, deploy command `npx wrangler deploy`).
 
+Dashboard settings that matter (Worker, Settings, Build):
+
+- Production branch: the branch that holds this folder (`claude/affectionate-noether-j31n7b` until it is merged into `master`)
+- Root directory: `/keychain-store`
+- Build command: none. Deploy command: `npx wrangler deploy`
+- The Worker's name in Cloudflare must match `name` in `wrangler.jsonc` (`aramega-keychain-store`)
+
 Without an API key the site runs in **preview mode**: designs are sample drawings, so the whole shop can still be tried.
 
 ## Before going live
