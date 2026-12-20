@@ -14,6 +14,7 @@
 // Image service: Seedream on BytePlus ModelArk when the ARK_API_KEY secret is set, otherwise OpenAI (OPENAI_API_KEY).
 // With no key the site runs in preview mode with placeholder drawings, so the whole flow can still be tried.
 
+import { flagLines } from './flags.js';
 import { READY } from './ready.js';
 import { DurableObject } from 'cloudflare:workers';
 import { adminRoutes } from './admin.js';
@@ -159,6 +160,7 @@ export function buildPrompt(idea, rules = '') {
     `- The artwork is a self-contained subject or emblem with its own interesting outline, not a rectangular photo or a full scene filling a box. A single object such as a vehicle, animal or product is cut out to its own shape with only a small bold graphic shape behind it, not placed inside a panel or card. Keep a clean, clear outer silhouette and readable shapes so it prints well at ${p.size}.`,
     '- Photograph the product perfectly upright and level, not tilted or rotated, photographed straight from above lying flat on the surface (a flat lay), never standing on its edge, propped up or floating, evenly lit with only a very soft shadow.',
     `- Flags: never add a flag, or flag colours, unless the customer's brief itself asks for a flag or is clearly about a national day or national event. ${FLAG_RULE}`,
+    ...flagLines(idea).map((l) => `- ${l}`),
     ...houseLines(rules).map((l) => `- ${l}`),
   ].join('\n');
 }
@@ -169,6 +171,7 @@ export function adjustPrompt(change, rules = '') {
     'Keep everything else exactly the same: the same artwork, characters, colours, text, layout, acrylic shape, hardware, camera angle and white background. Change only what was asked, and reshape the acrylic outline only where the change requires it.',
     'Any text must be spelled exactly as written.',
     `If the change involves a flag: ${FLAG_RULE}`,
+    ...flagLines(change),
     ...(houseLines(rules).length ? ['House rules that still apply to anything you redraw:', ...houseLines(rules).map((l) => `- ${l}`)] : []),
   ].join('\n');
 }

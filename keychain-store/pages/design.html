@@ -16,6 +16,7 @@
       </div>
       <textarea id="idea" maxlength="500" placeholder="Example: A chubby orange cat holding a cup of bubble tea, with the name 'Oyen' underneath."></textarea>
       <p class="hint"><span>Say what it shows, plus any name or words.</span><span id="count">0/500</span></p>
+      <p class="flagnote" id="flagtip" hidden>Asking for a flag? Name it clearly, for example "the flag of Melaka". The picture is a first draft and may not draw a flag exactly. We check every flag against the official one before we make your keychain.</p>
       <button class="btn go big block" id="go" type="submit">Show me my keychain</button>
       <p class="msg" id="msg" role="alert"></p>
       <p class="note" id="quota"></p>
@@ -33,6 +34,7 @@
     <span class="turns" id="turns" hidden></span>
     <div class="frame" id="frame"></div>
     <div class="acts" id="acts" hidden>
+      <p class="flagnote" id="flagnote" hidden>This design has a flag. Please check it is correct. If it is not, ask for a change below. We also check every flag against the official one before making.</p>
       <a class="btn go big block" id="order">Order this keychain</a>
       <div class="outbox" id="outbox" hidden>
         <h3>You have used all your changes</h3>
@@ -61,7 +63,8 @@
 <script>
 const WAITS = ['Reading your idea…', 'Sketching the artwork…', 'Adding colour…', 'Cutting the acrylic shape…', 'Adding the finishing touches…', 'Almost there…'];
 let current = null, credits = null, firstFree = true; // current = the design on screen
-const idea = $('idea'), count = () => ($('count').textContent = idea.value.length + '/500');
+const FLAG = /\b(flags?|bendera|jalur\s+gemilang)\b/i; // the same words the server looks for
+const idea = $('idea'), count = () => { $('count').textContent = idea.value.length + '/500'; $('flagtip').hidden = !FLAG.test(idea.value); };
 idea.addEventListener('input', count);
 $('rand').addEventListener('click', (e) => {
   idea.value = randomIdea(); count();
@@ -113,6 +116,7 @@ function showDesign(d, url) {
   $('result').classList.remove('empty');
   $('frame').replaceChildren(el('img', { src: url, alt: 'Mockup of your acrylic keychain' }));
   $('acts').hidden = false;
+  $('flagnote').hidden = !FLAG.test([d.idea, ...(d.changes || [])].join(' '));
   $('order').href = '/keychain?d=' + d.id;
   $('dl').onclick = () => shop.savePicture(url, 'keychain-studio-' + d.id + '.jpg', window.open('', '_blank')).catch(() => {});
   $('hd').textContent = d.hd ? 'Download Full HD, no watermark' : 'Full HD, no watermark · ' + shop.money(shop.cfg.hdPrice);

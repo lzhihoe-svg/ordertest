@@ -1,6 +1,10 @@
 // Back end at /admin, behind the admin PIN: orders, print files, customers, messages, prices and settings.
 import { json, esc, money, cleanText, settings, DEFAULTS, STATUSES, keep, IMAGE_TTL, seedream, connected, newImage, editImage, readImage, artPrompt, readyList, makeReady } from './shop.js';
 import { STARTER } from './ready.js';
+import { mentionsFlag } from './flags.js';
+
+// Staff must compare any flag with the official one before the keychain is made.
+const FLAG_CHECK = '<b style="display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:#ffe2de;color:#8a1c12;font-size:13px">Flag in this design: check it against the official flag before making</b>';
 
 const HEAD = '<link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/site.css">';
 const NAV = [['/admin', 'Orders'], ['/admin/customers', 'Customers'], ['/admin/messages', 'Messages'], ['/admin/ready', 'Ready-made'], ['/admin/settings', 'Prices and settings']];
@@ -106,7 +110,7 @@ async function orderDetail(c, no) {
   const items = parse(o.items, []), contact = parse(o.contact, {}), delivery = parse(o.delivery, {}), a = delivery.address || {};
   const wa = customerWa(c, o, contact);
   const itemRows = items.map((it) => `<tr><td>${it.designId ? `<a href="/admin/design/${it.designId}?no=${o.no}"><img class="thumb" src="/admin/img/${it.designId}.jpg" alt="" loading="lazy"></a>` : ''}</td>
-<td><b>${esc(it.title)}</b>${it.idea ? `<br><small>${esc(it.idea)}</small>` : ''}${it.kind === 'keychain' ? `<br><a href="/admin/design/${it.designId}?no=${o.no}">Print files and brief</a>` : ''}</td>
+<td><b>${esc(it.title)}</b>${it.idea ? `<br><small>${esc(it.idea)}</small>` : ''}${mentionsFlag(it.idea) ? `<br>${FLAG_CHECK}` : ''}${it.kind === 'keychain' ? `<br><a href="/admin/design/${it.designId}?no=${o.no}">Print files and brief</a>` : ''}</td>
 <td>${it.qty} × ${esc(money(c.env, it.unit))}</td><td class="num">${esc(money(c.env, it.total))}</td></tr>`).join('');
   const deliveryText = delivery.method === 'courier' ? `Courier to:<br>${[a.line1, a.line2, `${a.postcode} ${a.city}`, a.state].filter(Boolean).map(esc).join('<br>')}` : delivery.method === 'pickup' ? 'Self pickup' : 'Nothing to deliver (digital items only)';
   const options = Object.entries(STATUSES).filter(([k]) => o.physical || !['paid', 'production', 'shipped', 'ready'].includes(k)).map(([k, v]) => `<option value="${k}"${k === o.status ? ' selected' : ''}>${v}</option>`).join('');
@@ -168,7 +172,7 @@ async function designDetail(c, id) {
   return page(c, `Design ${id}`, `<div data-id="${id}" data-no="${esc(no || id)}" id="design"><div class="top"><h1><a href="/admin">Orders</a><i>/</i>${no ? `<a href="/admin/order/${no}">${no}</a><i>/</i>` : ''}Design</h1></div>
 <div class="two"><div>
 <div class="card"><img id="im" src="/admin/img/${id}.jpg" alt="Customer's mockup"><p class="st">The mockup the customer approved, without watermark.${sample ? ' This one is a sample drawing from preview mode.' : ''}</p></div>
-<div class="card"><h2>Customer's brief</h2><pre>${esc(brief)}</pre></div>
+<div class="card"><h2>Customer's brief</h2><pre>${esc(brief)}</pre>${mentionsFlag(brief) ? FLAG_CHECK : ''}</div>
 </div><div>
 <div class="card"><h2>Print files</h2><p class="sub">Artwork only, transparent background, without the acrylic, hole, ring or chain. Each size is made the first time you click and is then saved. ${seedream(c.env) ? 'Each takes about half a minute. Full HD costs about as much as 4 customer designs and Super HD about 8, so use them for paid orders.' : 'Full HD takes about 40 seconds, Super HD about 2 minutes and costs roughly as much as 15 customer designs, so use it only for paid orders.'}</p>
 <div class="inline">${artButtons}</div><p class="st" id="artst">${sample || !connected(c.env) ? 'Print files need the image service to be connected, and a real (not sample) design.' : ''}</p><div id="artprev"></div>
