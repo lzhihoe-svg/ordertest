@@ -150,18 +150,18 @@ textarea.flash{animation:flash .8s var(--ease)}
 .stage .shots{position:relative;aspect-ratio:1;border-radius:clamp(28px,5vw,48px);overflow:hidden;background:var(--tile);box-shadow:var(--lift)}
 .stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .9s var(--ease),filter .9s var(--ease),scale 1.4s var(--ease);filter:blur(14px);scale:1.04}
 .stage img.on{opacity:1;filter:none;scale:1}
-.said{position:relative;z-index:1;margin:-34px 14px 0 auto;width:min(86%,400px);padding:14px 18px 15px;border-radius:22px 22px 6px 22px;background:var(--ink);color:var(--surface);font-size:15.5px;line-height:1.45;box-shadow:var(--lift);min-height:5.1em}
+.said{position:relative;z-index:1;margin:-34px 14px 0 auto;width:min(86%,400px);padding:14px 18px 15px;border-radius:22px 22px 6px 22px;background:#3d403c;color:var(--surface);font-size:15.5px;line-height:1.45;box-shadow:var(--lift);min-height:5.1em}
 /* The tail that makes it a chat message. Below the box on wide screens, pointing up at the picture on phones. */
-.said::after{content:"";position:absolute;left:44px;top:-21px;width:26px;height:22px;background:var(--ink);clip-path:path("M0 22H26C24 15 18 8 15 0C13 9 8 17 0 22Z")}
+.said::after{content:"";position:absolute;left:44px;top:-21px;width:26px;height:22px;background:#3d403c;clip-path:path("M0 22H26C24 15 18 8 15 0C13 9 8 17 0 22Z")}
 .said i{display:inline-block;width:2px;height:1.05em;margin-left:2px;vertical-align:-.16em;background:var(--lime);animation:blink 1s steps(2,jump-none) infinite}
 @keyframes blink{50%{opacity:0}}
 @media(min-width:700px){
   .hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,64px);padding:clamp(12px,2vw,28px) 0 0}
   .hero h1{font-size:clamp(44px,6.4vw,84px)}
   .stage{order:2;justify-self:end}
-  .said{margin:-48px auto 0 clamp(-48px,-3vw,-16px);font-size:clamp(14.5px,1.5vw,16.5px);border-radius:22px}
+  .said{margin:-56px auto 0 clamp(-48px,-3vw,-16px);font-size:clamp(14.5px,1.5vw,16.5px);border-radius:22px}
 }
-@media(max-width:699px){.hero h1{font-size:clamp(38px,11vw,54px)}.stage{max-width:none}.said{min-height:calc(2.9em + 29px);width:auto;margin:11px 0 0;font-size:14.5px;border-radius:20px}.hero{padding-top:4px;gap:20px}.hero .lead{margin-top:12px}.hero-acts{margin-top:20px}}
+@media(max-width:699px){.hero h1{font-size:clamp(38px,11vw,54px)}.stage{max-width:none}.said{min-height:calc(2.9em + 29px);width:auto;margin:5px 0 0;font-size:14.5px;border-radius:20px}.hero{padding-top:4px;gap:20px}.hero .lead{margin-top:12px}.hero-acts{margin-top:20px}}
 
 .shelf{margin-top:clamp(40px,4.2vw,60px)}
 .shelf h2,.ask h2{font-size:clamp(28px,5vw,46px);letter-spacing:-.035em}
