@@ -45,7 +45,7 @@ export const READY = [
 // Designs made with the image service from the back end (Ready-made tab). [slug, title, section, brief].
 // Section '' is the main collection; 'malaysia' is the Malaysia section. "Make the starter set" in the back end makes each one once.
 export const STARTER = [
-  ['kl-skyline', 'KL Skyline', '', "The Kuala Lumpur city skyline at sunset with tall towers, with the words 'Kuala Lumpur'."],
+  ['kl-skyline', 'KL Skyline', '', "The Kuala Lumpur city skyline at sunset. In the middle stand two identical twin towers joined by a sky bridge, each ending in a tall, thin, sharply pointed spire that is fully visible. With the words 'Kuala Lumpur'."],
   ['mee-goreng', 'Mee Goreng Mamak', '', "A plate of mee goreng mamak with a lime wedge and a fried egg on top, with the words 'Mee Goreng'."],
   ['satay-night', 'Satay Night', '', "Three sticks of grilled satay with a small bowl of peanut sauce and smoke rising, with the words 'Satay Night'."],
   ['cendol', 'Cendol', '', "A bowl of cendol with green jelly, red beans, shaved ice and palm sugar syrup, with the word 'Cendol'."],
@@ -62,7 +62,7 @@ export const STARTER = [
   ['bunga-raya', 'Bunga Raya', 'malaysia', "A large red hibiscus flower, the national flower of Malaysia, with green leaves and a small flag of Malaysia ribbon, with the word 'Malaysia'."],
   ['harimau-malaya', 'Harimau Malaya', 'malaysia', "A fierce Malayan tiger head on a badge in the red, white, blue and yellow of the flag of Malaysia, with the words 'Harimau Malaya'."],
   ['sayangi-malaysiaku', 'Sayangi Malaysiaku', 'malaysia', "A heart shape filled with the flag of Malaysia, with the words 'Sayangi Malaysiaku'."],
-  ['kl-malaysia', 'Kuala Lumpur Malaysia', 'malaysia', "Tall twin skyscrapers joined by a sky bridge with the flag of Malaysia flying beside them, with the words 'Kuala Lumpur, Malaysia'."],
+  ['kl-malaysia', 'Kuala Lumpur Malaysia', 'malaysia', "Two identical tall twin skyscrapers joined by a sky bridge halfway up. Each tower narrows in stepped tiers near the top and ends in a tall, thin, sharply pointed spire, and both spires are fully visible inside the design. The flag of Malaysia flies beside them. With the words 'Kuala Lumpur, Malaysia'."],
   ['wau-bulan', 'Wau Bulan', 'malaysia', "A traditional Malaysian wau bulan moon kite with ornate floral patterns in red, yellow and blue, with the word 'Malaysia'."],
   ['malaysia-boleh', 'Malaysia Boleh', 'malaysia', "A bold badge in the colours of the flag of Malaysia with the flag itself and a gold star, with the words 'Malaysia Boleh'."],
   ['kenyalang', 'Kenyalang', 'malaysia', "A rhinoceros hornbill bird on a branch with rainforest leaves and a small flag of Malaysia, with the word 'Malaysia'."],
