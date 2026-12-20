@@ -152,7 +152,7 @@ textarea.flash{animation:flash .8s var(--ease)}
 .stage img.on{opacity:1;filter:none;scale:1}
 .said{position:relative;z-index:1;margin:-34px 14px 0 auto;width:min(86%,400px);padding:14px 18px 15px;border-radius:22px 22px 6px 22px;background:var(--ink);color:var(--surface);font-size:15.5px;line-height:1.45;box-shadow:var(--lift);min-height:5.1em}
 /* The tail that makes it a chat message. Below the box on wide screens, pointing up at the picture on phones. */
-.said::after{content:"";position:absolute;left:34px;bottom:-7px;width:18px;height:18px;background:var(--ink);rotate:45deg;border-radius:0 0 5px 0}
+.said::after{content:"";position:absolute;right:44px;bottom:-17px;width:24px;height:18px;background:var(--ink);clip-path:path("M0 0H24C22 6 17 12 14 18C12 10 7 4 0 0Z")}
 .said i{display:inline-block;width:2px;height:1.05em;margin-left:2px;vertical-align:-.16em;background:var(--lime);animation:blink 1s steps(2,jump-none) infinite}
 @keyframes blink{50%{opacity:0}}
 @media(min-width:700px){
@@ -161,7 +161,7 @@ textarea.flash{animation:flash .8s var(--ease)}
   .stage{order:2;justify-self:end}
   .said{margin:-48px auto 0 clamp(-48px,-3vw,-16px);font-size:clamp(14.5px,1.5vw,16.5px);border-radius:22px}
 }
-@media(max-width:699px){.hero h1{font-size:clamp(38px,11vw,54px)}.stage{max-width:none}.said{min-height:calc(2.9em + 29px);width:auto;margin:16px 0 0;font-size:14.5px;border-radius:20px}.said::after{bottom:auto;top:-7px;left:40px;border-radius:5px 0 0 0}.hero{padding-top:4px;gap:20px}.hero .lead{margin-top:12px}.hero-acts{margin-top:20px}}
+@media(max-width:699px){.hero h1{font-size:clamp(38px,11vw,54px)}.stage{max-width:none}.said{min-height:calc(2.9em + 29px);width:auto;margin:12px 0 8px;font-size:14.5px;border-radius:20px}.hero{padding-top:4px;gap:20px}.hero .lead{margin-top:12px}.hero-acts{margin-top:20px}}
 
 .shelf{margin-top:clamp(40px,4.2vw,60px)}
 .shelf h2,.ask h2{font-size:clamp(28px,5vw,46px);letter-spacing:-.035em}
