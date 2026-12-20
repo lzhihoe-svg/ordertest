@@ -40,7 +40,10 @@ const shop = {
   },
   // The Full HD file without watermark, for a design the customer has bought it for.
   async downloadHd(id, btn) {
-    const label = btn.textContent; btn.disabled = true; btn.textContent = 'Preparing your file… up to a minute';
+    const label = btn.textContent; btn.disabled = true; btn.classList.add('busy');
+    // The image service gives no live progress, so the percentage is an estimate that slows down as it nears the end.
+    const t0 = Date.now(), tick = () => { const p = Math.min(95, Math.round(100 * (1 - Math.exp(-(Date.now() - t0) / 18000)))); btn.style.setProperty('--p', p + '%'); btn.textContent = 'Preparing your file… ' + p + '%'; };
+    tick(); const timer = setInterval(tick, 500);
     try {
       const data = await shop.api('/api/design/' + id + '/hd');
       const b64 = data.data?.[0]?.b64_json;
@@ -52,9 +55,9 @@ const shop = {
         blob = await new Promise((ok) => c.toBlob(ok, 'image/png'));
       } else blob = await (await fetch('data:image/png;base64,' + b64)).blob();
       const a = el('a', { href: URL.createObjectURL(blob), download: 'keychain-studio-' + id + '-fullhd.png' }); a.click();
-      btn.textContent = 'Downloaded. Tap to download again';
-    } catch (e) { btn.textContent = label; alert(e.message); }
-    btn.disabled = false;
+      clearInterval(timer); btn.textContent = 'Downloaded. Tap to download again';
+    } catch (e) { clearInterval(timer); btn.textContent = label; alert(e.message); }
+    btn.disabled = false; btn.classList.remove('busy');
   },
 };
 
