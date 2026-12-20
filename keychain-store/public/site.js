@@ -40,6 +40,9 @@ const shop = {
   },
   // The Full HD file without watermark, for a design the customer has bought it for.
   async downloadHd(id, btn) {
+    // The picture also opens in a new tab. The tab is opened now, on the tap, because browsers block tabs opened later.
+    const tab = window.open('', '_blank');
+    if (tab) tab.document.write('<title>Preparing your file</title><body style="margin:0;display:grid;place-items:center;height:100vh;font:600 18px system-ui;background:#f6fbef;color:#1c2416">Preparing your Full HD file…</body>');
     const label = btn.textContent; btn.disabled = true; btn.classList.add('busy');
     // The image service gives no live progress, so the percentage is an estimate that slows down as it nears the end.
     const t0 = Date.now(), tick = () => { const p = Math.min(95, Math.round(100 * (1 - Math.exp(-(Date.now() - t0) / 18000)))); btn.style.setProperty('--p', p + '%'); btn.textContent = 'Preparing your file… ' + p + '%'; };
@@ -55,8 +58,9 @@ const shop = {
         blob = await new Promise((ok) => c.toBlob(ok, 'image/png'));
       } else blob = await (await fetch('data:image/png;base64,' + b64)).blob();
       const a = el('a', { href: URL.createObjectURL(blob), download: 'keychain-studio-' + id + '-fullhd.png' }); a.click();
-      clearInterval(timer); btn.textContent = 'Downloaded. Tap to download again';
-    } catch (e) { clearInterval(timer); btn.textContent = label; alert(e.message); }
+      if (tab && !tab.closed) tab.location.replace(a.href);
+      clearInterval(timer); btn.textContent = 'Download again';
+    } catch (e) { clearInterval(timer); if (tab) tab.close(); btn.textContent = label; alert(e.message); }
     btn.disabled = false; btn.classList.remove('busy');
   },
 };

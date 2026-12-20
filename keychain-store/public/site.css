@@ -88,7 +88,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn.block{display:flex;width:100%}
 .btn.big{min-height:58px;padding:0 30px;font-size:17.5px;font-weight:700}
 .btn[disabled]{background:var(--lilac);border-color:var(--lilac);color:var(--muted);cursor:progress;transform:none;box-shadow:none}
-.btn.busy[disabled]{background:linear-gradient(90deg,#2f7a45 var(--p,0%),#1f4a2c var(--p,0%));border-color:#1f4a2c;color:#fff;font-variant-numeric:tabular-nums}
+.btn.busy[disabled]{white-space:nowrap;background:linear-gradient(90deg,#2f7a45 var(--p,0%),#1f4a2c var(--p,0%));border-color:#1f4a2c;color:#fff;font-variant-numeric:tabular-nums}
 .linkbtn{background:none;border:0;padding:6px;font-weight:600;color:var(--muted);text-decoration:underline;text-decoration-color:var(--lilac-deep);text-underline-offset:4px;cursor:pointer}
 .linkbtn:hover{color:var(--ink)}
 
