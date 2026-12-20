@@ -50,6 +50,8 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
   </section>
 </main>
 <script>
+// Testing: the 'Fill test details' button in the top strip calls this.
+window.mockFill = () => { const set = (id, v) => { const n = $(id); if (n && !n.disabled) { n.value = v; n.dispatchEvent(new Event('input', { bubbles: true })); } }; let last = {}; try { last = JSON.parse(localStorage.getItem('ks.order')) || {}; } catch {} set('no', last.no || 'AK261220-TEST'); set('email', last.email || 'test@example.com'); };
 shop.boot.then((c) => {
   const q = new URLSearchParams(location.search);
   if (q.get('no')) $('no').value = q.get('no');

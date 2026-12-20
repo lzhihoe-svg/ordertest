@@ -21,7 +21,10 @@
     // Set to "off" to stop mock payments once a real gateway is being connected.
     "PAYMENT_MODE": "test",
     // Free pictures one internet connection may make per day (visitors who have never bought changes). "0" = unlimited.
-    "FREE_DAILY_PER_IP": "20",
+    "FREE_DAILY_PER_IP": "0",
+    // TESTING SWITCH. "on": every visitor gets unlimited designs and changes, and no changes are counted.
+    // Set to "off" before the shop opens, or anyone can run up the image bill.
+    "UNLIMITED_CHANGES": "on",
     // Hard ceiling on pictures per day across ALL visitors, to cap the image bill. "0" = unlimited.
     "GLOBAL_DAILY_LIMIT": "0",
     // Seedream model on BytePlus ModelArk, used when the ARK_API_KEY secret is set

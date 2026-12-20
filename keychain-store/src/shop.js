@@ -100,6 +100,7 @@ export const DEFAULTS = {
   },
   shipWest: 800, shipEast: 1500, // courier: Peninsular Malaysia / Sabah, Sarawak, Labuan. Self pickup is free.
   leadTime: '7 to 10 working days after payment',
+  houseRules: '', // the shop's own extra do's and don'ts for every design, one per line, edited in the back end
 };
 const EAST = ['Sabah', 'Sarawak', 'Labuan'];
 const STATES = ['Johor', 'Kedah', 'Kelantan', 'Kuala Lumpur', 'Labuan', 'Melaka', 'Negeri Sembilan', 'Pahang', 'Penang', 'Perak', 'Perlis', 'Putrajaya', 'Sabah', 'Sarawak', 'Selangor', 'Terengganu'];
@@ -131,7 +132,10 @@ const KEYCHAIN = {
 const FLAG_RULE =
   'When a flag is called for and the brief does not name a specific country, team or flag, use the flag of Malaysia (Jalur Gemilang): 14 alternating red and white horizontal stripes, and a dark blue canton in the top-left corner holding a yellow crescent and a yellow 14-point star. If the brief names a specific flag, use that flag instead.';
 
-export function buildPrompt(idea) {
+// The shop's own rules, written in the back end, one per line. They are added to every design and every change.
+const houseLines = (rules) => String(rules || '').split('\n').map((l) => l.replace(/^[-•*\s]+/, '').trim()).filter(Boolean).slice(0, 40);
+
+export function buildPrompt(idea, rules = '') {
   const p = KEYCHAIN;
   return [
     p.mockup,
@@ -154,15 +158,17 @@ export function buildPrompt(idea) {
     `- The artwork is a self-contained subject or emblem with its own interesting outline, not a rectangular photo or a full scene filling a box. A single object such as a vehicle, animal or product is cut out to its own shape with only a small bold graphic shape behind it, not placed inside a panel or card. Keep a clean, clear outer silhouette and readable shapes so it prints well at ${p.size}.`,
     '- Photograph the product perfectly upright and level, not tilted or rotated, photographed straight from above lying flat on the surface (a flat lay), never standing on its edge, propped up or floating, evenly lit with only a very soft shadow.',
     `- Flags: never add a flag, or flag colours, unless the customer's brief itself asks for a flag or is clearly about a national day or national event. ${FLAG_RULE}`,
+    ...houseLines(rules).map((l) => `- ${l}`),
   ].join('\n');
 }
 
-export function adjustPrompt(change) {
+export function adjustPrompt(change, rules = '') {
   return [
     `Make this one change to the design in the image: ${change}`,
     'Keep everything else exactly the same: the same artwork, characters, colours, text, layout, acrylic shape, hardware, camera angle and white background. Change only what was asked, and reshape the acrylic outline only where the change requires it.',
     'Any text must be spelled exactly as written.',
     `If the change involves a flag: ${FLAG_RULE}`,
+    ...(houseLines(rules).length ? ['House rules that still apply to anything you redraw:', ...houseLines(rules).map((l) => `- ${l}`)] : []),
   ].join('\n');
 }
 
@@ -181,6 +187,7 @@ const HD_PROMPT =
 
 // ---------- Image service ----------
 
+export const unlimited = (env) => env.UNLIMITED_CHANGES === 'on';
 export const seedream = (env) => !!env.ARK_API_KEY;
 export const connected = (env) => !!(env.ARK_API_KEY || env.OPENAI_API_KEY);
 const openaiUrl = (env, path) => `${env.OPENAI_BASE_URL || 'https://api.openai.com'}/v1/images/${path}`;
@@ -359,7 +366,7 @@ const designOut = (d, origin) => ({ id: d.id, idea: d.idea, changes: parse(d.cha
 // One picture: a new design (change = null) or a change to an existing one.
 // The first picture is free. After that every new prompt or change uses one of the customer's changes.
 async function picture(c, { idea, changes = [], parent = null, source = null, change = null }) {
-  const env = c.env, user = await ensureUser(c), free = user.made === 0;
+  const env = c.env, user = await ensureUser(c), S = await settings(c), free = user.made === 0 || unlimited(env); // free = this picture is not counted
   const out = () => json({ error: 'You have used all your changes.', out: true, credits: 0 }, 402);
   if (!free && user.credits < 1) return out();
 
@@ -382,7 +389,7 @@ async function picture(c, { idea, changes = [], parent = null, source = null, ch
       ({ bytes, mime } = demoPicture(idea, changes));
       b64 = encode(bytes);
     } else {
-      const r = await readImage(change ? await editImage(env, source, adjustPrompt(change)) : await newImage(env, buildPrompt(idea)));
+      const r = await readImage(change ? await editImage(env, source, adjustPrompt(change, S.houseRules)) : await newImage(env, buildPrompt(idea, S.houseRules)));
       if (r.error) { await refund(); return r.error; }
       b64 = r.b64; bytes = decode(b64);
     }
@@ -703,7 +710,7 @@ async function api(c) {
 
   if (path === '/api/boot') {
     const S = await settings(c), cart = c.user ? await c.one('SELECT COUNT(*) AS n FROM cart WHERE user_id = ?', c.user.id) : { n: 0 };
-    return json({ user: publicUser(c.user), cart: cart.n, whatsapp: (env.WHATSAPP_NUMBER || '').replace(/\D/g, ''), currency: env.CURRENCY || 'RM', demo: !connected(env), testPay: (env.PAYMENT_MODE || 'test') === 'test', mail: canMail(env), states: STATES, east: EAST, ...S });
+    return json({ user: publicUser(c.user), cart: cart.n, whatsapp: (env.WHATSAPP_NUMBER || '').replace(/\D/g, ''), currency: env.CURRENCY || 'RM', demo: !connected(env), testPay: (env.PAYMENT_MODE || 'test') === 'test', mail: canMail(env), unlimited: unlimited(env), states: STATES, east: EAST, ...S, houseRules: undefined });
   }
   if (post) {
     if (path === '/api/signup') return signup(c, b);

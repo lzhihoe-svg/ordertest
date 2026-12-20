@@ -25,6 +25,7 @@ shop.boot.then(async (c) => {
     $('thanks').hidden = false;
     history.replaceState(null, '', '/order?no=' + o.no);
   }
+  try { localStorage.setItem('ks.order', JSON.stringify({ no: o.no, email: o.contact.email })); } catch {}
   $('paybox').hidden = o.status !== 'pending'; $('paynow').href = '/pay?no=' + o.no;
   $('items').replaceChildren(...o.items.map((l) => el('div', { className: 'cline' },
     l.designId ? el('img', { className: 'pic', src: '/img/' + l.designId + '.jpg', alt: '' }) : el('div', { className: 'pic txt', textContent: '+' + l.n }),

@@ -131,6 +131,7 @@ function waiting() {
 function showTurns() {
   const t = $('turns'), out = !firstFree && credits === 0;
   if (credits == null) return;
+  if (shop.cfg && shop.cfg.unlimited) { t.hidden = false; t.textContent = 'Unlimited changes (testing)'; $('quota').textContent = 'Testing mode: designs and changes are unlimited and free.'; return; }
   t.hidden = false; t.classList.toggle('none', out);
   t.textContent = out ? 'No changes left' : credits + (credits === 1 ? ' change left' : ' changes left');
   $('quota').textContent = firstFree ? 'Your first design is free, with ' + credits + ' free changes after it.' : out ? 'You have used all your changes. Order your design, or get more changes.' : 'A new prompt or a change uses 1 of your ' + credits + ' changes.';

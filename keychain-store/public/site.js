@@ -68,6 +68,8 @@ shop.boot.then((c) => {
     if (c.demo) notes.push('sample drawings for now');
     if (c.testPay) notes.push('no money is taken');
     if (notes.length) { b.textContent = 'Preview site: ' + notes.join(', ') + '.'; b.hidden = false; }
+    // Testing: one button in the top strip fills the form on this page with made-up details.
+    if (c.testPay && window.mockFill) b.append(' ', el('button', { type: 'button', className: 'mockbtn', textContent: 'Fill test details', onclick: () => window.mockFill() }));
   };
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', ready) : ready();
 }).catch(() => {});

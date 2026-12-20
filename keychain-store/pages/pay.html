@@ -27,6 +27,8 @@
   </form>
 </main>
 <script>
+// Testing: the 'Fill test details' button in the top strip calls this.
+window.mockFill = () => { const set = (id, v) => { const n = $(id); if (n && !n.disabled) { n.value = v; n.dispatchEvent(new Event('input', { bubbles: true })); } }; document.querySelector('.seg [data-m=card]').click(); document.querySelector('[data-card="4242 4242 4242 4242"]').click(); };
 shop.boot.then(async (c) => {
   const no = new URLSearchParams(location.search).get('no') || '';
   let order;

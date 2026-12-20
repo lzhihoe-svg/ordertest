@@ -246,6 +246,8 @@ ${saved ? '<p class="okmsg" role="status">Saved. New prices apply to carts and n
 <label>Full HD download, no watermark (${esc(c.env.CURRENCY || 'RM')})<input name="hdPrice" value="${rm(S.hdPrice)}" inputmode="decimal"></label><span></span>
 ${S.packs.map((p, i) => `<label>Pack ${i + 1}: number of changes<input name="packN${i}" value="${p.n}" inputmode="numeric"></label><label>Pack ${i + 1}: price (${esc(c.env.CURRENCY || 'RM')})<input name="packP${i}" value="${rm(p.price)}" inputmode="decimal"></label><span></span>`).join('')}
 </div></div>
+<div class="card"><h2>Your design rules</h2><p class="sub">Extra do's and don'ts for the AI designer, one per line. They are added to every new design and every change, on top of the built-in rules. Write them plainly, for example: "Never draw real brand logos" or "Names are always in capital letters".</p>
+<label class="wide"><span class="vh">Design rules</span><textarea name="houseRules" maxlength="3000" rows="8" style="width:100%" placeholder="One rule per line">${esc(S.houseRules || '')}</textarea></label></div>
 <div class="card"><h2>Delivery</h2><div class="fields three">
 <label>Courier, Peninsular Malaysia (${esc(c.env.CURRENCY || 'RM')})<input name="shipWest" value="${rm(S.shipWest)}" inputmode="decimal"></label>
 <label>Courier, Sabah, Sarawak and Labuan (${esc(c.env.CURRENCY || 'RM')})<input name="shipEast" value="${rm(S.shipEast)}" inputmode="decimal"></label><span></span>
@@ -271,7 +273,7 @@ async function saveSettings(c) {
     if (!(p.n >= 1 && p.price >= 0) || next.packs.some((x) => x.n === p.n)) return bad('Each pack needs a different number of changes and a price. Nothing was saved.');
     next.packs.push(p);
   }
-  next.freeChanges = parseInt(g('freeChanges')); next.hdPrice = sen(g('hdPrice')); next.shipWest = sen(g('shipWest')); next.shipEast = sen(g('shipEast')); next.leadTime = cleanText(g('leadTime'), 80);
+  next.freeChanges = parseInt(g('freeChanges')); next.hdPrice = sen(g('hdPrice')); next.shipWest = sen(g('shipWest')); next.shipEast = sen(g('shipEast')); next.leadTime = cleanText(g('leadTime'), 80); next.houseRules = String(f.get('houseRules') || '').replace(/\r/g, '').slice(0, 3000).trim();
   if (!(next.freeChanges >= 0 && next.hdPrice >= 0 && next.shipWest >= 0 && next.shipEast >= 0)) return bad('Please check the numbers: one of them is missing. Nothing was saved.');
   await c.q("INSERT INTO settings(k, v) VALUES('store2', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", JSON.stringify(next));
   return back('/admin/settings?saved=1');

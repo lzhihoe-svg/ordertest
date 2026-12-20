@@ -22,6 +22,8 @@
   </div>
 </main>
 <script>
+// Testing: the 'Fill test details' button in the top strip calls this.
+window.mockFill = () => { const set = (id, v) => { const n = $(id); if (n && !n.disabled) { n.value = v; n.dispatchEvent(new Event('input', { bubbles: true })); } }; $('t-up').click(); set('name', 'Test Customer'); set('email', 'test' + Date.now().toString().slice(-6) + '@example.com'); set('phone', '012 345 6789'); set('password', 'testing123'); };
 const q = new URLSearchParams(location.search);
 // Only ever go back to a page of this shop.
 const next = /^\/[a-z]/.test(q.get('next') || '') ? q.get('next') : '/account';

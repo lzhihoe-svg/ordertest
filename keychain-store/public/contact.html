@@ -47,6 +47,8 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
   <p class="muted small" style="margin-top:20px">Aramega Textile Sdn Bhd</p>
 </main>
 <script>
+// Testing: the 'Fill test details' button in the top strip calls this.
+window.mockFill = () => { const set = (id, v) => { const n = $(id); if (n && !n.disabled) { n.value = v; n.dispatchEvent(new Event('input', { bubbles: true })); } }; set('name', 'Test Customer'); set('phone', '012 345 6789'); set('email', 'test@example.com'); set('message', 'This is a test message from the preview site.'); };
 shop.boot.then((c) => { if (c.user && !c.user.guest) { $('name').value = c.user.name; $('email').value = c.user.email; $('phone').value = c.user.phone; } });
 $('f').addEventListener('submit', async (e) => {
   e.preventDefault(); $('msg').classList.remove('show');
