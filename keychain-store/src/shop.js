@@ -123,9 +123,9 @@ export function unitPrice(S, size, qty) {
 // ---------- Design rules, carried over from the Aramega Acrylic Studio ----------
 
 const KEYCHAIN = {
-  mockup: 'Product mockup of ONE custom acrylic keychain charm, seen straight on from the front, on a smooth, seamless studio backdrop in ONE rich but muted colour chosen to complement the artwork and make it stand out (for example warm sand, sage green, dusty blue, terracotta, deep teal, or charcoal for a dark or sporty design), with a gentle light-to-dark gradient like a premium product photograph. The backdrop is completely plain: no patterns, props, texture or text.',
+  mockup: 'Product mockup of ONE custom acrylic keychain charm, seen straight on from the front, on a plain white background.',
   hardware: 'A small acrylic tab with a ROUND hole sits at the top, attached to a silver metal keyring with a short chain.',
-  whole: 'Show exactly one keychain, centred and small enough that the whole charm, the chain and the complete metal ring are all inside the picture, with a clear margin of plain backdrop above the ring and on every side.',
+  whole: 'Show exactly one keychain, centred and small enough that the whole charm, the chain and the complete metal ring are all inside the picture, with a clear white margin above the ring and on every side.',
   size: 'about 5 cm',
   remove: 'the clear acrylic border, the tab with the hole, the metal keyring and chain',
 };
@@ -168,7 +168,7 @@ export function buildPrompt(idea, rules = '') {
 export function adjustPrompt(change, rules = '') {
   return [
     `Make this one change to the design in the image: ${change}`,
-    'Keep everything else exactly the same: the same artwork, characters, colours, text, layout, acrylic shape, hardware, camera angle and backdrop colour. Change only what was asked, and reshape the acrylic outline only where the change requires it.',
+    'Keep everything else exactly the same: the same artwork, characters, colours, text, layout, acrylic shape, hardware, camera angle and white background. Change only what was asked, and reshape the acrylic outline only where the change requires it.',
     'Any text must be spelled exactly as written.',
     `If the change involves a flag: ${FLAG_RULE}`,
     ...flagLines(change),
@@ -187,7 +187,7 @@ export function artPrompt(transparent = false) {
 
 // The Full HD file a customer buys: the same mockup, larger, no watermark.
 const HD_PROMPT =
-  'Reproduce this exact product mockup image at higher resolution. Keep every detail unchanged: the same artwork, colours, text and spelling, layout, acrylic shape, hardware, camera angle and backdrop. Only sharpen and refine fine detail. Do not add, remove, move or restyle anything.';
+  'Reproduce this exact product mockup image at higher resolution. Keep every detail unchanged: the same artwork, colours, text and spelling, layout, acrylic shape, hardware, camera angle and plain white background. Only sharpen and refine fine detail. Do not add, remove, move or restyle anything.';
 
 // ---------- Image service ----------
 
