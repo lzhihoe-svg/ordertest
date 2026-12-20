@@ -3,10 +3,10 @@
   <div class="head"><h1>Checkout</h1></div>
   <form class="cols" id="f" novalidate hidden>
     <div>
-      <div class="panel"><h2>Your details</h2><div class="fields">
+      <div class="panel"><h2>Your details</h2><p class="muted small" id="guestnote" hidden style="margin:-8px 0 14px">No account needed. <a id="signin">Sign in</a> if you already have one.</p><div class="fields">
         <label>Your name<input id="name" autocomplete="name" maxlength="80" required></label>
         <label>Contact number<input id="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="e.g. 012 345 6789" required></label>
-        <label class="wide">Email<input id="email" disabled></label>
+        <label class="wide">Email<input id="email" type="email" autocomplete="email" maxlength="120" required><small class="hint">Your order number goes with this email. You need both to track your order.</small></label>
       </div></div>
       <div class="panel" id="delivery" hidden><h2>Delivery</h2>
         <fieldset class="choice" aria-label="Delivery method">
@@ -35,11 +35,11 @@
 </main>
 <script>
 shop.boot.then(async (c) => {
-  if (!c.user || c.user.guest) return shop.toLogin();
+  if (!c.user) return location.replace('/cart');
   const cart = await shop.api('/api/cart');
   if (!cart.lines.length) return location.replace('/cart');
   const u = c.user, a = u.address || {};
-  $('name').value = u.name; $('phone').value = u.phone; $('email').value = u.email;
+  $('name').value = u.name; $('phone').value = u.phone; $('email').value = u.email; $('email').disabled = !u.guest; $('guestnote').hidden = !u.guest; $('signin').href = '/login?next=/checkout';
   $('state').append(...c.states.map((s) => el('option', { value: s, textContent: s })));
   for (const k of ['line1', 'line2', 'postcode', 'city', 'state']) $(k).value = a[k] || '';
   $('courierp').textContent = shop.money(c.shipWest) + ' Peninsular Malaysia, ' + shop.money(c.shipEast) + ' Sabah, Sarawak and Labuan';
@@ -60,7 +60,7 @@ shop.boot.then(async (c) => {
   $('f').addEventListener('submit', async (e) => {
     e.preventDefault(); $('msg').classList.remove('show');
     document.querySelectorAll('.bad').forEach((n) => n.classList.remove('bad'));
-    const body = { contact: { name: $('name').value, phone: $('phone').value }, note: $('note').value, delivery: { method: method(), address: Object.fromEntries(['line1', 'line2', 'postcode', 'city', 'state'].map((k) => [k, $(k).value])) } };
+    const body = { contact: { name: $('name').value, phone: $('phone').value, email: $('email').value }, note: $('note').value, delivery: { method: method(), address: Object.fromEntries(['line1', 'line2', 'postcode', 'city', 'state'].map((k) => [k, $(k).value])) } };
     $('go').disabled = true;
     try { const { no } = await shop.api('/api/checkout', body); location.href = '/pay?no=' + no; }
     catch (err) {

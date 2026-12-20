@@ -1,0 +1,53 @@
+<!-- title: Track your order · Keychain Studio | desc: Check the status of your keychain order with your order number and email. No account needed. -->
+<main class="page tiny">
+  <div class="head center"><h1>Track your order</h1><p class="lead">Enter your order number and the email you used. No account needed.</p></div>
+  <form class="panel stack" id="f" novalidate>
+    <label>Order number<input id="no" maxlength="20" placeholder="AK261220-7F3K" autocapitalize="characters" autocomplete="off" required></label>
+    <label>Email<input id="email" type="email" autocomplete="email" maxlength="120" required></label>
+    <p class="msg" id="msg" role="alert"></p>
+    <button class="btn go big block" id="go">Track order</button>
+    <p class="small muted center">Your order number is on your order page and in your confirmation email. Lost it? <a data-wa="Hi Keychain Studio, I need help finding my keychain order." target="_blank" rel="noopener">Message us on WhatsApp</a>.</p>
+  </form>
+  <section class="panel" id="result" hidden aria-live="polite">
+    <div class="spread"><h2 id="h" style="margin:0"></h2><span class="tag" id="status"></span></div>
+    <ol class="track" id="steps"></ol>
+    <p class="trackno" id="tracking" hidden></p>
+    <div id="items" style="margin-top:18px"></div>
+    <div class="sum" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)"><div id="shiprow"><span>Delivery</span><b id="ship"></b></div><div class="big"><span>Total</span><span id="total"></span></div></div>
+    <a class="btn go block" id="paynow" hidden style="margin-top:16px">Pay now</a>
+    <a class="btn wa block" id="wa" target="_blank" rel="noopener" style="margin-top:10px">{{WA}}Ask about this order</a>
+  </section>
+</main>
+<script>
+shop.boot.then((c) => {
+  const q = new URLSearchParams(location.search);
+  if (q.get('no')) $('no').value = q.get('no');
+  if (c.user && !c.user.guest) $('email').value = c.user.email;
+  $('f').addEventListener('submit', async (e) => {
+    e.preventDefault(); $('msg').classList.remove('show'); $('result').hidden = true;
+    document.querySelectorAll('.bad').forEach((n) => n.classList.remove('bad'));
+    $('go').disabled = true;
+    try { show((await shop.api('/api/track', { no: $('no').value, email: $('email').value })).order); }
+    catch (err) { shop.show($('msg'), err.message); if (err.field && $(err.field)) { $(err.field).classList.add('bad'); $(err.field).focus(); } }
+    $('go').disabled = false;
+  });
+  function show(o) {
+    $('h').textContent = 'Order ' + o.no; $('status').textContent = o.statusLabel; $('status').className = 'tag ' + o.status;
+    // Where the order is, as a short line of steps.
+    const pickup = o.delivery.method === 'pickup';
+    const steps = o.physical ? [['Order placed', shop.when(o.created)], ['Payment received', o.paidAt ? shop.when(o.paidAt) : ''], ['Being made', c.leadTime[0].toUpperCase() + c.leadTime.slice(1)], [pickup ? 'Ready to collect' : 'On the way', pickup ? '' : o.delivery.to ? 'Courier to ' + o.delivery.to : ''], ['Completed', '']]
+      : [['Order placed', shop.when(o.created)], ['Payment received', o.paidAt ? shop.when(o.paidAt) : ''], ['Completed', '']];
+    const at = o.physical ? { pending: 0, paid: 1, production: 2, shipped: 3, ready: 3, completed: 4 }[o.status] : { pending: 0, paid: 1, completed: 2 }[o.status];
+    $('steps').replaceChildren(...steps.map(([t, d], i) => { const li = el('li', { className: i < at || o.status === 'completed' ? 'done' : i === at ? 'now' : '' }, el('b', { textContent: t }), d && i <= Math.max(at, 2) ? el('span', { textContent: d }) : null); if (i === at) li.setAttribute('aria-current', 'step'); return li; }));
+    $('tracking').hidden = !o.tracking; $('tracking').replaceChildren('Courier tracking number: ', el('b', { textContent: o.tracking }));
+    $('items').replaceChildren(...o.items.map((l) => el('div', { className: 'oline' },
+      l.designId ? el('img', { src: '/img/' + l.designId + '.jpg', alt: 'Your keychain design' }) : el('div', { className: 'pic txt', textContent: '+' + l.n }),
+      el('span', { textContent: (l.kind === 'hd' ? '' : l.qty.toLocaleString('en-MY') + ' × ') + l.title }), el('b', { textContent: shop.money(l.total) }))));
+    $('ship').textContent = o.shipping ? shop.money(o.shipping) : 'Free'; $('shiprow').hidden = !o.physical; $('total').textContent = shop.money(o.total);
+    $('paynow').hidden = true;
+    $('wa').href = shop.wa('Hi Keychain Studio, I have a question about my keychain order ' + o.no + '.');
+    $('result').hidden = false; $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  if (q.get('no') && $('email').value) $('f').requestSubmit();
+});
+</script>

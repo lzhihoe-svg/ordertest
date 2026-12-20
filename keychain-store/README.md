@@ -16,6 +16,8 @@ The design rules (prompts, flag rule, watermark, print-file tools) are carried o
 | `/design` | The designer |
 | `/keychain` | Product page with the price calculator |
 | `/ready` | Ready-made designs to pick and order. The list is `src/ready.js`; pictures are `public/photos/<slug>.jpg` |
+| `/track` | Order tracking without an account: order number plus the email used at checkout |
+| `/pay` | Practice payment page shaped like Stripe (card, FPX, GrabPay). No card details are sent to the server |
 | `/cart`, `/checkout`, `/pay`, `/order` | Cart, checkout, payment, order status |
 | `/login`, `/account` | Sign in or create an account; designs, changes left, orders, details |
 | `/contact`, `/terms` | Contact us; terms and conditions |
@@ -43,6 +45,8 @@ Pictures are stored in Cloudflare KV. Accounts, designs, carts, orders and price
 npm install
 npx wrangler login
 npx wrangler secret put ARK_API_KEY      # Seedream on BytePlus (or OPENAI_API_KEY)
+npx wrangler secret put RESEND_API_KEY   # optional: order confirmation emails through Resend
+npx wrangler secret put MAIL_FROM        # optional: the sender, e.g. "Keychain Studio <orders@yourdomain>"
 npx wrangler deploy
 ```
 
@@ -69,3 +73,8 @@ Without an API key the site runs in **preview mode**: designs are sample drawing
 ```bash
 npm run dev
 ```
+
+
+## Checkout without an account
+
+Customers can check out with only a name, phone and email. The order number plus that email opens the order on `/track`. Confirmation emails are sent only when `RESEND_API_KEY` and `MAIL_FROM` are set; this part has not been tested against the live email service yet.

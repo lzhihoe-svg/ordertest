@@ -9,8 +9,7 @@
     <form class="calc" id="calc" novalidate>
       <h1>Acrylic keychain</h1>
       <p class="lead">Your design printed in full colour on clear acrylic, cut to its shape, with a metal keyring.</p>
-      <div class="chosen" id="chosen" hidden><img id="cimg" alt="Your design"><div><b>Your design</b><p id="cidea"></p><a class="small" id="cedit">Change this design</a></div></div>
-      <div id="pickwrap" hidden><span class="q">Which design?</span><div class="picker" id="picker"></div></div>
+      <div id="pickwrap" hidden><span class="q">Which design?</span><div class="picker" id="picker"></div><a class="pickmore" id="cedit" hidden>Change this design</a></div>
       <span class="q" id="sizeq">Size in inches, longest side</span>
       <fieldset class="sizes" id="sizes" aria-labelledby="sizeq"></fieldset>
       <label class="q" for="qty">How many?</label>
@@ -73,7 +72,7 @@ shop.boot.then(async (c) => {
 
   function choose(d) {
     design = d;
-    $('chosen').hidden = false; $('cimg').src = d.img; $('cidea').textContent = d.idea; $('cedit').href = '/design?d=' + d.id;
+    $('cedit').hidden = false; $('cedit').href = '/design?d=' + d.id; $('main').closest('.look').classList.add('mine');
     $('main').src = d.img; $('main').alt = 'Your keychain design'; document.querySelectorAll('#thumbs button').forEach((x) => x.setAttribute('aria-pressed', false));
     $('add').hidden = false; $('start').hidden = true;
     $('calcnote').textContent = 'You can change size and quantity in your cart.';

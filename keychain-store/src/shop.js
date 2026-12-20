@@ -588,12 +588,14 @@ function shippingFor(S, physical, delivery) {
 
 // Turns the cart into an order that is waiting for payment.
 async function checkout(c, b) {
-  if (!c.user || c.user.guest) return json({ error: 'Please sign in or create an account to check out.', login: true }, 401);
+  // No account is needed: a visitor checks out with just an email. Their order number and that email open the order later.
+  if (!c.user) return json({ error: 'Your cart is empty.' }, 400);
   const S = await settings(c), cart = await cartView(c);
   if (!cart.lines.length) return json({ error: 'Your cart is empty.' }, 400);
-  const contact = { name: cleanText(b.contact?.name, 80), phone: cleanText(b.contact?.phone, 30).replace(/[^\d+ ]/g, ''), email: c.user.email };
+  const contact = { name: cleanText(b.contact?.name, 80), phone: cleanText(b.contact?.phone, 30).replace(/[^\d+ ]/g, ''), email: c.user.guest ? cleanText(b.contact?.email, 120).toLowerCase() : c.user.email };
   if (contact.name.length < 2) return json({ error: 'Please enter your name.', field: 'name' }, 400);
   if (contact.phone.replace(/\D/g, '').length < 8) return json({ error: 'Please enter a contact number we can reach you on.', field: 'phone' }, 400);
+  if (!isEmail(contact.email)) return json({ error: 'Please enter a valid email address. Your order number is sent there.', field: 'email' }, 400);
   let delivery = { method: 'none' };
   if (cart.physical) {
     delivery = { method: b.delivery?.method === 'pickup' ? 'pickup' : 'courier' };
@@ -624,20 +626,53 @@ async function fulfil(c, o) {
   await c.q('DELETE FROM cart WHERE user_id = ?', o.user_id);
 }
 
-// PAYMENT IS A MOCK FOR NOW. No money moves: the customer presses a button on the test payment page.
-// To go live, replace this with the gateway's flow (Billplz, iPay88, Stripe ...): create the bill here,
-// send the customer to it, and mark the order paid from the gateway's signed callback instead of from the browser.
+// PAYMENT IS A MOCK FOR NOW, shaped like Stripe. No money moves and no card details ever reach this server:
+// the test payment page only tells us which method was picked and whether the test card was the "declined" one.
+// To go live with Stripe: create a Checkout Session (or PaymentIntent) here with the order number as
+// client_reference_id, send the customer to it, and mark the order paid from the signed
+// checkout.session.completed webhook instead of from the browser. Stripe covers cards, FPX and GrabPay in Malaysia.
+const PAY_METHODS = { card: 'Card', fpx: 'FPX online banking', grabpay: 'GrabPay' };
 async function pay(c, b) {
   if ((c.env.PAYMENT_MODE || 'test') !== 'test') return json({ error: 'Online payment is not connected yet. Please message us on WhatsApp to pay for this order.' }, 503);
   const o = c.user && (await c.one('SELECT * FROM orders WHERE no = ? AND user_id = ?', cleanText(b.no, 20), c.user.id));
   if (!o) return json({ error: 'That order was not found.' }, 404);
   if (o.status !== 'pending') return json({ ok: true, no: o.no });
-  if (b.outcome === 'fail') return json({ error: 'The test payment was declined. Nothing was charged. You can try again.' }, 402);
-  const method = ['fpx', 'card', 'ewallet'].includes(b.method) ? b.method : 'fpx';
-  const paid = await c.one("UPDATE orders SET status=?, pay_method=?, pay_ref=?, paid_at=? WHERE no=? AND status='pending' RETURNING no",
-    o.physical ? 'paid' : 'completed', method, `TEST-${newId().slice(0, 8).toUpperCase()}`, new Date().toISOString(), o.no);
-  if (paid) await fulfil(c, o);
+  if (b.outcome === 'fail') return json({ error: 'Your card was declined. Nothing was charged. Try another card or payment method.' }, 402);
+  const method = PAY_METHODS[b.method] ? b.method : 'card';
+  const paid = await c.one("UPDATE orders SET status=?, pay_method=?, pay_ref=?, paid_at=? WHERE no=? AND status='pending' RETURNING *",
+    o.physical ? 'paid' : 'completed', PAY_METHODS[method] + ' (test)', `TEST-${newId().slice(0, 8).toUpperCase()}`, new Date().toISOString(), o.no);
+  if (paid) { await fulfil(c, o); c.ctx.waitUntil(orderEmail(c, paid).catch(() => {})); }
   return json({ ok: true, no: o.no });
+}
+
+// The order confirmation email. Sent through Resend once RESEND_API_KEY and MAIL_FROM are set as secrets; until then nothing is sent.
+const canMail = (env) => !!(env.RESEND_API_KEY && env.MAIL_FROM);
+async function orderEmail(c, o) {
+  const env = c.env, contact = parse(o.contact, {});
+  if (!canMail(env) || !isEmail(contact.email)) return;
+  const money = (sen) => `${env.CURRENCY || 'RM'}${(sen / 100).toFixed(2)}`, esc = (t) => String(t).replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`);
+  const lines = parse(o.items, []).map((l) => `<tr><td style="padding:6px 0">${l.kind === 'hd' ? '' : `${l.qty} × `}${esc(l.title)}</td><td align="right">${money(l.total)}</td></tr>`).join('');
+  const link = `${c.url.origin}/track?no=${o.no}`;
+  await fetch('https://api.resend.com/emails', {
+    method: 'POST', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      from: env.MAIL_FROM, to: [contact.email], subject: `Your Keychain Studio order ${o.no}`,
+      html: `<div style="font-family:system-ui,sans-serif;max-width:520px;color:#1c2416"><h2>Thank you, ${esc(contact.name)}.</h2><p>We have received your payment. Your order number is <b>${o.no}</b>.</p><table width="100%" style="border-collapse:collapse">${lines}<tr><td style="padding:6px 0">Delivery</td><td align="right">${o.shipping ? money(o.shipping) : 'Free'}</td></tr><tr><td style="padding:8px 0;border-top:1px solid #ddd"><b>Total</b></td><td align="right" style="border-top:1px solid #ddd"><b>${money(o.total)}</b></td></tr></table><p>Check your order any time: <a href="${link}">${link}</a>. Enter this order number and this email address.</p></div>`,
+    }),
+  });
+}
+
+// Order tracking without an account: the order number together with the email used at checkout.
+// Only what a status page needs is returned, never the full address or phone number.
+async function track(c, b) {
+  const no = cleanText(b.no, 20).toUpperCase().replace(/\s/g, ''), email = cleanText(b.email, 120).toLowerCase();
+  if (!/^AK\d{6}-[A-Z0-9]{4}$/.test(no)) return json({ error: 'Please check the order number. It looks like AK261220-7F3K.', field: 'no' }, 400);
+  if (!isEmail(email)) return json({ error: 'Please enter the email address used for the order.', field: 'email' }, 400);
+  if (await tooManyTries(c, 'track')) return json({ error: 'Too many tries from this connection. Please wait 15 minutes, or message us on WhatsApp.' }, 429);
+  const o = await c.one("SELECT * FROM orders WHERE no = ? AND status != 'cancelled'", no);
+  if (!o || parse(o.contact, {}).email !== email) return json({ error: 'We could not find an order with that number and email. Please check both.' }, 404);
+  const full = orderOut(o), a = full.delivery.address;
+  return json({ order: { ...full, contact: { name: full.contact.name }, note: '', delivery: { method: full.delivery.method, to: a ? [a.city, a.state].filter(Boolean).join(', ') : '' } } });
 }
 
 async function contactMessage(c, b) {
@@ -668,7 +703,7 @@ async function api(c) {
 
   if (path === '/api/boot') {
     const S = await settings(c), cart = c.user ? await c.one('SELECT COUNT(*) AS n FROM cart WHERE user_id = ?', c.user.id) : { n: 0 };
-    return json({ user: publicUser(c.user), cart: cart.n, whatsapp: (env.WHATSAPP_NUMBER || '').replace(/\D/g, ''), currency: env.CURRENCY || 'RM', demo: !connected(env), testPay: (env.PAYMENT_MODE || 'test') === 'test', states: STATES, east: EAST, ...S });
+    return json({ user: publicUser(c.user), cart: cart.n, whatsapp: (env.WHATSAPP_NUMBER || '').replace(/\D/g, ''), currency: env.CURRENCY || 'RM', demo: !connected(env), testPay: (env.PAYMENT_MODE || 'test') === 'test', mail: canMail(env), states: STATES, east: EAST, ...S });
   }
   if (post) {
     if (path === '/api/signup') return signup(c, b);
@@ -684,6 +719,7 @@ async function api(c) {
     if (path === '/api/checkout') return checkout(c, b);
     if (path === '/api/pay') return pay(c, b);
     if (path === '/api/contact') return contactMessage(c, b);
+    if (path === '/api/track') return track(c, b);
     return json({ error: 'Not found.' }, 404);
   }
   if (path === '/api/ready') return json({ ready: READY.map(([slug, title]) => ({ slug, title, img: `/photos/${slug}.jpg` })) });
@@ -702,8 +738,7 @@ async function api(c) {
     return json({ orders: (await c.q("SELECT * FROM orders WHERE user_id = ? AND status != 'cancelled' ORDER BY created DESC LIMIT 100", c.user.id)).map(orderOut) });
   }
   if ((m = path.match(/^\/api\/order\/(AK\d{6}-[A-Z0-9]{4})$/))) {
-    if (!signedIn()) return needLogin();
-    const o = await c.one('SELECT * FROM orders WHERE no = ? AND user_id = ?', m[1], c.user.id);
+    const o = c.user && (await c.one('SELECT * FROM orders WHERE no = ? AND user_id = ?', m[1], c.user.id)); // guests see the orders they placed in this browser
     return o ? json({ order: orderOut(o) }) : json({ error: 'That order was not found.' }, 404);
   }
   return json({ error: 'Not found.' }, 404);

@@ -23,45 +23,80 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 <div class="banner" id="testbanner" hidden></div>
 <header class="bar"><div class="bar-in">
   <a class="brand" href="/"><img src="/mark.svg" alt="" width="40" height="40"><b>Keychain <i>Studio</i></b></a>
-  <nav class="nav" aria-label="Main"><a href="/design">Design</a><a href="/ready">Ready-made</a><a href="/keychain">Prices</a><a href="/contact">Contact</a></nav>
-  <div class="bar-acts"><a class="btn ghost sm" id="acct" href="/login" aria-label="Sign in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c.8-3.6 3.5-5.4 7-5.4s6.200 1.800 7 5.400"/></svg><span>Sign in</span></a><a class="btn ghost sm cartbtn" href="/cart" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.5l2.2 11h10.6L20.5 7H7"/><circle cx="9.5" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg><span>Cart</span><b id="cartn" hidden>0</b></a></div>
+  <div class="menu" id="menu">
+    <nav class="nav" aria-label="Main"><a href="/design">Design yours</a><a href="/ready">Ready-made</a><a href="/keychain">Prices</a><a href="/track">Track order</a><a href="/contact">Contact</a></nav>
+    <a class="btn ghost sm" id="acct" href="/login" aria-label="Sign in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c.8-3.6 3.5-5.4 7-5.4s6.200 1.800 7 5.400"/></svg><span>Sign in</span></a>
+  </div>
+  <a class="btn ghost sm cartbtn" href="/cart" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.5l2.2 11h10.6L20.5 7H7"/><circle cx="9.5" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg><span>Cart</span><b id="cartn" hidden>0</b></a>
+  <button class="menubtn" id="menubtn" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu"><i></i><i></i></button>
 </div></header>
 <main class="page tiny">
-  <div class="head center"><h1>Payment</h1><p class="lead" id="lead"></p></div>
-  <form class="panel" id="f" hidden>
-    <p class="okmsg" id="testnote">Test payment page. This stands in for the real payment gateway: no money is taken and no card or bank details are asked for.</p>
-    <div class="sum" style="margin-bottom:16px"><div><span>Order</span><b id="no"></b></div><div class="big"><span>To pay</span><span id="total"></span></div></div>
-    <fieldset class="choice" aria-label="Payment method">
-      <label><input type="radio" name="method" value="fpx" checked><span>Online banking (FPX)</span></label>
-      <label><input type="radio" name="method" value="card"><span>Credit or debit card</span></label>
-      <label><input type="radio" name="method" value="ewallet"><span>E-wallet</span></label>
-    </fieldset>
+  <form class="panel paybox" id="f" hidden novalidate autocomplete="off">
+    <div class="spread"><span class="muted" id="no"></span><span class="tag pending" id="mode">Test mode</span></div>
+    <b class="payamt" id="total"></b>
+    <p class="okmsg" id="testnote">This is a practice payment page. No money is taken. Do not type a real card: use the test card below.</p>
+    <div class="seg" role="tablist" aria-label="Payment method">
+      <button type="button" role="tab" data-m="card" aria-selected="true">Card</button>
+      <button type="button" role="tab" data-m="fpx" aria-selected="false">FPX</button>
+      <button type="button" role="tab" data-m="grabpay" aria-selected="false">GrabPay</button>
+    </div>
+    <div class="stack" id="m-card">
+      <label>Card number<input id="cc" inputmode="numeric" maxlength="19" placeholder="4242 4242 4242 4242"></label>
+      <div class="fields"><label>Expiry<input id="exp" inputmode="numeric" maxlength="5" placeholder="MM/YY"></label><label>CVC<input id="cvc" inputmode="numeric" maxlength="4" placeholder="123"></label></div>
+      <p class="small muted">Test cards: <button class="linkbtn" type="button" data-card="4242 4242 4242 4242">4242 4242 4242 4242</button> pays. <button class="linkbtn" type="button" data-card="4000 0000 0000 0002">4000 0000 0000 0002</button> is declined.</p>
+    </div>
+    <div class="stack" id="m-fpx" hidden>
+      <label>Your bank<select id="bank"><option>Maybank2u</option><option>CIMB Clicks</option><option>Public Bank</option><option>RHB Now</option><option>Hong Leong Connect</option><option>AmBank</option><option>Bank Islam</option><option>Bank Rakyat</option></select></label>
+      <p class="small muted">On the live site you are taken to your bank to approve the payment, then brought back here.</p>
+    </div>
+    <div class="stack" id="m-grabpay" hidden>
+      <p class="small muted">On the live site the Grab app opens for you to approve the payment, then you are brought back here.</p>
+    </div>
     <p class="msg" id="msg" role="alert"></p>
     <button class="btn go big block" id="go" style="margin-top:16px"></button>
-    <button class="linkbtn" id="fail" type="button" style="display:block;margin:10px auto 0">Simulate a declined payment</button>
+    <p class="small muted center" style="margin-top:12px">Payments will be handled by Stripe when the shop opens. Card details are never stored by Keychain Studio.</p>
   </form>
 </main>
 <script>
 shop.boot.then(async (c) => {
-  if (!c.user || c.user.guest) return shop.toLogin();
   const no = new URLSearchParams(location.search).get('no') || '';
   let order;
-  try { ({ order } = await shop.api('/api/order/' + no)); } catch { return location.replace('/account'); }
+  try { ({ order } = await shop.api('/api/order/' + no)); } catch { return location.replace('/track?no=' + encodeURIComponent(no)); }
   if (order.status !== 'pending') return location.replace('/order?no=' + order.no);
-  $('no').textContent = order.no; $('total').textContent = shop.money(order.total);
-  $('go').textContent = 'Pay ' + shop.money(order.total) + (c.testPay ? ' (test)' : '');
-  if (!c.testPay) { $('testnote').textContent = 'Online payment is not connected yet. Please message us on WhatsApp to pay for this order.'; $('go').hidden = $('fail').hidden = true; }
+  $('no').textContent = 'Order ' + order.no; $('total').textContent = shop.money(order.total);
+  const label = 'Pay ' + shop.money(order.total); $('go').textContent = label;
+  if (!c.testPay) { $('testnote').textContent = 'Online payment is not connected yet. Please message us on WhatsApp to pay for this order.'; $('go').hidden = true; document.querySelectorAll('.seg,[id^=m-]').forEach((n) => (n.hidden = true)); $('mode').hidden = true; }
   $('f').hidden = false;
-  async function pay(outcome) {
-    $('msg').classList.remove('show'); $('go').disabled = true;
-    try { await shop.api('/api/pay', { no: order.no, method: document.querySelector('[name=method]:checked').value, outcome }); location.href = '/order?no=' + order.no + '&paid=1'; }
-    catch (err) { shop.show($('msg'), err.message); $('go').disabled = false; }
-  }
-  $('f').addEventListener('submit', (e) => { e.preventDefault(); pay('success'); });
-  $('fail').addEventListener('click', () => pay('fail'));
+
+  let method = 'card';
+  const tabs = [...document.querySelectorAll('.seg button')];
+  tabs.forEach((t) => t.addEventListener('click', () => { method = t.dataset.m; tabs.forEach((x) => x.setAttribute('aria-selected', x === t)); for (const m of ['card', 'fpx', 'grabpay']) $('m-' + m).hidden = m !== method; $('msg').classList.remove('show'); }));
+  // Typing helpers. Nothing typed in these boxes is ever sent anywhere.
+  $('cc').addEventListener('input', () => ($('cc').value = $('cc').value.replace(/\D/g, '').slice(0, 16).replace(/(.{4})(?=.)/g, '$1 ')));
+  $('exp').addEventListener('input', () => { const d = $('exp').value.replace(/\D/g, '').slice(0, 4); $('exp').value = d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d; });
+  $('cvc').addEventListener('input', () => ($('cvc').value = $('cvc').value.replace(/\D/g, '')));
+  document.querySelectorAll('[data-card]').forEach((b) => b.addEventListener('click', () => { $('cc').value = b.dataset.card; $('exp').value = '12/30'; $('cvc').value = '123'; $('msg').classList.remove('show'); }));
+
+  $('f').addEventListener('submit', async (e) => {
+    e.preventDefault(); $('msg').classList.remove('show');
+    document.querySelectorAll('.bad').forEach((n) => n.classList.remove('bad'));
+    const bad = (id, text) => { $(id).classList.add('bad'); $(id).focus(); shop.show($('msg'), text); };
+    let outcome = 'success';
+    if (method === 'card') {
+      const n = $('cc').value.replace(/\D/g, ''), [mm, yy] = $('exp').value.split('/').map(Number);
+      if (n !== '4242424242424242' && n !== '4000000000000002') return bad('cc', 'This is a practice page. Please use one of the test cards, not a real card.');
+      if (!(mm >= 1 && mm <= 12) || !(2000 + yy > new Date().getFullYear() || (2000 + yy === new Date().getFullYear() && mm >= new Date().getMonth() + 1))) return bad('exp', 'Please enter an expiry date in the future, as MM/YY.');
+      if ($('cvc').value.length < 3) return bad('cvc', 'Please enter the 3 digits on the back of the card.');
+      if (n === '4000000000000002') outcome = 'fail';
+    }
+    $('go').disabled = true; $('go').textContent = 'Processing…';
+    await new Promise((r) => setTimeout(r, 900));
+    try { await shop.api('/api/pay', { no: order.no, method, outcome }); location.href = '/order?no=' + order.no + '&paid=1'; }
+    catch (err) { shop.show($('msg'), err.message); $('go').disabled = false; $('go').textContent = label; }
+  });
 });
 </script>
 <footer class="foot"><div>Keychain Studio is run by Aramega Textile Sdn Bhd. Pictures on this site are mockups from our designer. We confirm the final artwork with you before making it.</div>
-<nav aria-label="Footer"><a href="/ready">Ready-made designs</a><a href="/keychain">Prices</a><a href="/contact">Contact us</a><a href="/terms">Terms</a><a href="/account">My account</a><a data-wa href="https://wa.me/60122385365" target="_blank" rel="noopener">WhatsApp</a></nav></footer>
+<nav aria-label="Footer"><a href="/ready">Ready-made designs</a><a href="/keychain">Prices</a><a href="/track">Track order</a><a href="/contact">Contact us</a><a href="/terms">Terms</a><a href="/account">My account</a><a data-wa href="https://wa.me/60122385365" target="_blank" rel="noopener">WhatsApp</a></nav></footer>
 </body>
 </html>

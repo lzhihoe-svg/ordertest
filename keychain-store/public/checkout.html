@@ -23,17 +23,21 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 <div class="banner" id="testbanner" hidden></div>
 <header class="bar"><div class="bar-in">
   <a class="brand" href="/"><img src="/mark.svg" alt="" width="40" height="40"><b>Keychain <i>Studio</i></b></a>
-  <nav class="nav" aria-label="Main"><a href="/design">Design</a><a href="/ready">Ready-made</a><a href="/keychain">Prices</a><a href="/contact">Contact</a></nav>
-  <div class="bar-acts"><a class="btn ghost sm" id="acct" href="/login" aria-label="Sign in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c.8-3.6 3.5-5.4 7-5.4s6.200 1.800 7 5.400"/></svg><span>Sign in</span></a><a class="btn ghost sm cartbtn" href="/cart" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.5l2.2 11h10.6L20.5 7H7"/><circle cx="9.5" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg><span>Cart</span><b id="cartn" hidden>0</b></a></div>
+  <div class="menu" id="menu">
+    <nav class="nav" aria-label="Main"><a href="/design">Design yours</a><a href="/ready">Ready-made</a><a href="/keychain">Prices</a><a href="/track">Track order</a><a href="/contact">Contact</a></nav>
+    <a class="btn ghost sm" id="acct" href="/login" aria-label="Sign in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c.8-3.6 3.5-5.4 7-5.4s6.200 1.800 7 5.400"/></svg><span>Sign in</span></a>
+  </div>
+  <a class="btn ghost sm cartbtn" href="/cart" aria-label="Cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.5l2.2 11h10.6L20.5 7H7"/><circle cx="9.5" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg><span>Cart</span><b id="cartn" hidden>0</b></a>
+  <button class="menubtn" id="menubtn" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu"><i></i><i></i></button>
 </div></header>
 <main class="page">
   <div class="head"><h1>Checkout</h1></div>
   <form class="cols" id="f" novalidate hidden>
     <div>
-      <div class="panel"><h2>Your details</h2><div class="fields">
+      <div class="panel"><h2>Your details</h2><p class="muted small" id="guestnote" hidden style="margin:-8px 0 14px">No account needed. <a id="signin">Sign in</a> if you already have one.</p><div class="fields">
         <label>Your name<input id="name" autocomplete="name" maxlength="80" required></label>
         <label>Contact number<input id="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="e.g. 012 345 6789" required></label>
-        <label class="wide">Email<input id="email" disabled></label>
+        <label class="wide">Email<input id="email" type="email" autocomplete="email" maxlength="120" required><small class="hint">Your order number goes with this email. You need both to track your order.</small></label>
       </div></div>
       <div class="panel" id="delivery" hidden><h2>Delivery</h2>
         <fieldset class="choice" aria-label="Delivery method">
@@ -62,11 +66,11 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 </main>
 <script>
 shop.boot.then(async (c) => {
-  if (!c.user || c.user.guest) return shop.toLogin();
+  if (!c.user) return location.replace('/cart');
   const cart = await shop.api('/api/cart');
   if (!cart.lines.length) return location.replace('/cart');
   const u = c.user, a = u.address || {};
-  $('name').value = u.name; $('phone').value = u.phone; $('email').value = u.email;
+  $('name').value = u.name; $('phone').value = u.phone; $('email').value = u.email; $('email').disabled = !u.guest; $('guestnote').hidden = !u.guest; $('signin').href = '/login?next=/checkout';
   $('state').append(...c.states.map((s) => el('option', { value: s, textContent: s })));
   for (const k of ['line1', 'line2', 'postcode', 'city', 'state']) $(k).value = a[k] || '';
   $('courierp').textContent = shop.money(c.shipWest) + ' Peninsular Malaysia, ' + shop.money(c.shipEast) + ' Sabah, Sarawak and Labuan';
@@ -87,7 +91,7 @@ shop.boot.then(async (c) => {
   $('f').addEventListener('submit', async (e) => {
     e.preventDefault(); $('msg').classList.remove('show');
     document.querySelectorAll('.bad').forEach((n) => n.classList.remove('bad'));
-    const body = { contact: { name: $('name').value, phone: $('phone').value }, note: $('note').value, delivery: { method: method(), address: Object.fromEntries(['line1', 'line2', 'postcode', 'city', 'state'].map((k) => [k, $(k).value])) } };
+    const body = { contact: { name: $('name').value, phone: $('phone').value, email: $('email').value }, note: $('note').value, delivery: { method: method(), address: Object.fromEntries(['line1', 'line2', 'postcode', 'city', 'state'].map((k) => [k, $(k).value])) } };
     $('go').disabled = true;
     try { const { no } = await shop.api('/api/checkout', body); location.href = '/pay?no=' + no; }
     catch (err) {
@@ -99,6 +103,6 @@ shop.boot.then(async (c) => {
 });
 </script>
 <footer class="foot"><div>Keychain Studio is run by Aramega Textile Sdn Bhd. Pictures on this site are mockups from our designer. We confirm the final artwork with you before making it.</div>
-<nav aria-label="Footer"><a href="/ready">Ready-made designs</a><a href="/keychain">Prices</a><a href="/contact">Contact us</a><a href="/terms">Terms</a><a href="/account">My account</a><a data-wa href="https://wa.me/60122385365" target="_blank" rel="noopener">WhatsApp</a></nav></footer>
+<nav aria-label="Footer"><a href="/ready">Ready-made designs</a><a href="/keychain">Prices</a><a href="/track">Track order</a><a href="/contact">Contact us</a><a href="/terms">Terms</a><a href="/account">My account</a><a data-wa href="https://wa.me/60122385365" target="_blank" rel="noopener">WhatsApp</a></nav></footer>
 </body>
 </html>

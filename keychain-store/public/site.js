@@ -65,9 +65,19 @@ shop.boot.then((c) => {
     if (c.cart) { $('cartn').textContent = c.cart; $('cartn').hidden = false; }
     document.querySelectorAll('[data-wa]').forEach((a) => (a.href = shop.wa(a.dataset.wa || 'Hi Keychain Studio, I have a question about your acrylic keychains.')));
     const b = $('testbanner'), notes = [];
-    if (c.demo) notes.push('Preview: designs are sample drawings for now.');
-    if (c.testPay) notes.push('Test checkout: no money is taken.');
-    if (notes.length) { b.textContent = notes.join(' '); b.hidden = false; }
+    if (c.demo) notes.push('sample drawings for now');
+    if (c.testPay) notes.push('no money is taken');
+    if (notes.length) { b.textContent = 'Preview site: ' + notes.join(', ') + '.'; b.hidden = false; }
   };
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', ready) : ready();
 }).catch(() => {});
+
+// Phone and tablet menu: one button opens the page links and the account link.
+document.addEventListener('DOMContentLoaded', () => {
+  const btn = $('menubtn'), bar = btn && btn.closest('.bar');
+  if (!btn) return;
+  const set = (open) => { bar.classList.toggle('open', open); btn.setAttribute('aria-expanded', open); };
+  btn.addEventListener('click', () => set(!bar.classList.contains('open')));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && bar.classList.contains('open')) { set(false); btn.focus(); } });
+  document.addEventListener('click', (e) => { if (!bar.contains(e.target)) set(false); });
+});

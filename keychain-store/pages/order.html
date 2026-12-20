@@ -7,15 +7,15 @@
     <div class="panel"><h2>Items</h2><div id="items"></div>
       <div class="sum" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)"><div><span>Subtotal</span><b id="sub"></b></div><div id="shiprow"><span>Delivery</span><b id="ship"></b></div><div class="big"><span>Total</span><span id="total"></span></div></div></div>
     <div class="panel"><h2>Details</h2><table id="details"></table></div>
-    <div class="inline" style="margin-top:16px"><a class="btn ghost" href="/account">All my orders</a><a class="btn wa" id="wa" target="_blank" rel="noopener">{{WA}}Ask about this order</a></div>
+    <p class="panel keepno" id="keep" hidden></p>
+    <div class="inline" style="margin-top:16px"><a class="btn ghost" href="/account" id="more">All my orders</a><a class="btn wa" id="wa" target="_blank" rel="noopener">{{WA}}Ask about this order</a></div>
   </div>
 </main>
 <script>
 shop.boot.then(async (c) => {
-  if (!c.user || c.user.guest) return shop.toLogin();
   const q = new URLSearchParams(location.search);
   let o;
-  try { ({ order: o } = await shop.api('/api/order/' + (q.get('no') || ''))); } catch { return location.replace('/account'); }
+  try { ({ order: o } = await shop.api('/api/order/' + (q.get('no') || ''))); } catch { return location.replace('/track?no=' + encodeURIComponent(q.get('no') || '')); }
   $('h').textContent = 'Order ' + o.no; document.title = 'Order ' + o.no + ' · Keychain Studio';
   $('status').textContent = o.statusLabel; $('status').classList.add(o.status);
   if (q.get('paid') && o.status !== 'pending') {
@@ -40,6 +40,11 @@ shop.boot.then(async (c) => {
     o.tracking ? ['Tracking number', o.tracking] : null, o.note ? ['Your note', o.note] : null, ['Contact', o.contact.name + ' · ' + o.contact.phone]].filter(Boolean);
   $('details').replaceChildren(...rows.map(([k, v]) => el('tr', {}, el('th', { textContent: k }), el('td', { textContent: v }))));
   $('wa').href = shop.wa('Hi Keychain Studio, I have a question about my keychain order ' + o.no + '.');
+  if (!c.user || c.user.guest) { // no account: the order number and email are the way back to this order
+    $('more').href = '/login?next=/account'; $('more').textContent = 'Create an account';
+    $('keep').replaceChildren(el('b', { textContent: 'Keep your order number: ' + o.no }), el('span', { textContent: (c.mail ? ' We have emailed it to ' + o.contact.email + '. ' : ' ') + 'To check this order later, open ' }), el('a', { href: '/track', textContent: 'Track order' }), ' and enter this number with ' + o.contact.email + '.');
+    $('keep').hidden = false;
+  }
   $('body').hidden = false;
 });
 </script>
