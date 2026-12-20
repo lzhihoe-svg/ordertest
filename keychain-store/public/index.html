@@ -35,6 +35,8 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
     <figure class="stage">
       <div class="shots" id="shots">
         <img class="on" src="/photos/oyen.jpg" width="1024" height="1024" alt="Clear acrylic keychain of an orange cat holding bubble tea, with the name Oyen" fetchpriority="high">
+        <img src="/photos/boss-drive.jpg" width="720" height="720" alt="Clear acrylic keychain of a red sports car with the words Boss Drive" loading="lazy">
+        <img src="/photos/durian.jpg" width="720" height="720" alt="Clear acrylic keychain of an opened durian wearing a gold crown, reading King of Fruits" loading="lazy">
         <img src="/photos/thank-you.jpg" width="1024" height="1024" alt="Clear acrylic keychain with gold rings and pink roses, reading Hafiz and Nadia, thank you" loading="lazy">
       </div>
       <figcaption class="said" id="said">A chubby orange cat holding a cup of bubble tea, with the name 'Oyen' underneath.</figcaption>
@@ -72,7 +74,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 shop.readyGrid($('grid'), 12).then((n) => ($('all').textContent = 'See all ' + n + ' designs')).catch(() => {});
 
 // The first screen: the sentence is typed, then its keychain appears. Still when motion is turned down.
-const HERO = ["A chubby orange cat holding a cup of bubble tea, with the name 'Oyen' underneath.", "Wedding door gift: two gold rings and pink roses, with 'Hafiz & Nadia' and the words 'Thank you'."];
+const HERO = ["A chubby orange cat holding a cup of bubble tea, with the name 'Oyen' underneath.", "A red sports car on a bold red and black badge, with the words 'Boss Drive'.", "An opened durian wearing a gold crown, with the words 'King of Fruits'.", "Wedding door gift: two gold rings and pink roses, with 'Hafiz & Nadia' and the words 'Thank you'."];
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const said = $('said'), pics = [...$('shots').children], text = document.createTextNode(HERO[0]), caret = el('i');
   said.replaceChildren(text, caret);
