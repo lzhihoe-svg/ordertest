@@ -47,7 +47,7 @@
       </form>
       <div class="row" id="more">
         <button class="btn ghost" id="again" type="button">Try another version</button>
-        <a class="btn ghost" id="dl" onclick="if (this.href) window.open(this.href, '_blank')">Free download</a>
+        <button type="button" class="btn ghost" id="dl">Free download</button>
       </div>
       <div class="hdrow">
         <button class="btn block" id="hd" type="button"></button>
@@ -114,7 +114,7 @@ function showDesign(d, url) {
   $('frame').replaceChildren(el('img', { src: url, alt: 'Mockup of your acrylic keychain' }));
   $('acts').hidden = false;
   $('order').href = '/keychain?d=' + d.id;
-  $('dl').href = url; $('dl').download = 'keychain-studio-' + d.id + '.jpg';
+  $('dl').onclick = () => shop.savePicture(url, 'keychain-studio-' + d.id + '.jpg', window.open('', '_blank')).catch(() => {});
   $('hd').textContent = d.hd ? 'Download Full HD, no watermark' : 'Full HD, no watermark · ' + shop.money(shop.cfg.hdPrice);
   $('hdnote').textContent = d.hd ? 'You own the Full HD file for this design.' : 'The free download carries the Keychain Studio watermark.';
   $('wa').href = shop.wa(['Hi Keychain Studio, I have a question about this acrylic keychain design.', 'Design: ' + d.share, 'Idea: ' + d.idea, ...(d.changes || []).map((c) => 'Changed: ' + c)].join('\n'));

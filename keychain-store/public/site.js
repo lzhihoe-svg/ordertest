@@ -40,6 +40,35 @@ const shop = {
     location.href = '/checkout';
   },
   // The Full HD file without watermark, for a design the customer has bought it for.
+  // iPhone and iPad answer a file download by replacing the page with a "View / Download" question.
+  // There the picture opens in its own tab with a save button, and the page the customer is on stays as it is.
+  apple: /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+  viewer(tab, url, name) {
+    if (!tab || tab.closed) return;
+    const d = tab.document; d.open();
+    d.write('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Your keychain picture</title>'
+      + '<style>body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px;box-sizing:border-box;background:#f6fbef;color:#1c2416;font:500 16px/1.5 system-ui,sans-serif;text-align:center}'
+      + 'img{max-width:100%;max-height:70vh;border-radius:20px;background:#fff;box-shadow:0 10px 40px rgba(28,36,22,.12)}'
+      + 'button{font:600 17px system-ui,sans-serif;padding:15px 30px;border-radius:999px;border:1px solid #1f4a2c;background:#1f4a2c;color:#fff}p{margin:0;max-width:30ch}</style>'
+      + '<img id="pic" alt="Your keychain design"><button id="save" hidden>Save picture</button><p id="tip">Press and hold the picture, then choose Save to Photos.</p>');
+    d.close();
+    d.getElementById('pic').src = url;
+    // The save button hands the picture to the phone's own share sheet (Save Image, AirDrop, WhatsApp).
+    fetch(url).then((r) => r.blob()).then((blob) => {
+      const file = new tab.File([blob], name, { type: blob.type || 'image/jpeg' });
+      if (!tab.navigator.canShare || !tab.navigator.canShare({ files: [file] })) return;
+      const b = d.getElementById('save'); b.hidden = false;
+      d.getElementById('tip').textContent = 'Or press and hold the picture to save it.';
+      b.onclick = () => tab.navigator.share({ files: [file] }).catch(() => {});
+    }).catch(() => {});
+  },
+  // Saves a picture without leaving the page, and shows it in a new tab.
+  async savePicture(url, name, tab) {
+    if (shop.apple) return shop.viewer(tab, url, name);
+    if (tab && !tab.closed) tab.location.replace(url);
+    const blob = await (await fetch(url)).blob();
+    const a = el('a', { href: URL.createObjectURL(blob), download: name }); a.click();
+  },
   async downloadHd(id, btn) {
     // The picture also opens in a new tab. The tab is opened now, on the tap, because browsers block tabs opened later.
     const tab = window.open('', '_blank');
@@ -58,8 +87,9 @@ const shop = {
         const c = el('canvas', { width: 2048, height: 2048 }); c.getContext('2d').drawImage(img, 0, 0, 2048, 2048);
         blob = await new Promise((ok) => c.toBlob(ok, 'image/png'));
       } else blob = await (await fetch('data:image/png;base64,' + b64)).blob();
-      const a = el('a', { href: URL.createObjectURL(blob), download: 'keychain-studio-' + id + '-fullhd.png' }); a.click();
-      if (tab && !tab.closed) tab.location.replace(a.href);
+      const href = URL.createObjectURL(blob), name = 'keychain-studio-' + id + '-fullhd.png';
+      if (shop.apple) shop.viewer(tab, href, name);
+      else { el('a', { href, download: name }).click(); if (tab && !tab.closed) tab.location.replace(href); }
       clearInterval(timer); btn.textContent = 'Download again';
     } catch (e) { clearInterval(timer); if (tab) tab.close(); btn.textContent = label; alert(e.message); }
     btn.disabled = false; btn.classList.remove('busy');
