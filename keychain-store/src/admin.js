@@ -1,8 +1,9 @@
 // Back end at /admin, behind the admin PIN: orders, print files, customers, messages, prices and settings.
-import { json, esc, money, cleanText, settings, DEFAULTS, STATUSES, keep, IMAGE_TTL, seedream, connected, newImage, editImage, readImage, artPrompt } from './shop.js';
+import { json, esc, money, cleanText, settings, DEFAULTS, STATUSES, keep, IMAGE_TTL, seedream, connected, newImage, editImage, readImage, artPrompt, readyList, makeReady } from './shop.js';
+import { STARTER } from './ready.js';
 
 const HEAD = '<link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/site.css">';
-const NAV = [['/admin', 'Orders'], ['/admin/customers', 'Customers'], ['/admin/messages', 'Messages'], ['/admin/settings', 'Prices and settings']];
+const NAV = [['/admin', 'Orders'], ['/admin/customers', 'Customers'], ['/admin/messages', 'Messages'], ['/admin/ready', 'Ready-made'], ['/admin/settings', 'Prices and settings']];
 
 function page(c, title, body, status = 200) {
   const nav = NAV.map(([href, label]) => `<a href="${href}"${href === c.section ? ' class="on" aria-current="page"' : ''}>${label}${href === '/admin/messages' && c.unread ? ` <b>${c.unread}</b>` : ''}</a>`).join('');
@@ -279,6 +280,51 @@ async function saveSettings(c) {
   return back('/admin/settings?saved=1');
 }
 
+// ---------- Ready-made designs made with the image service ----------
+
+const SECTIONS = { '': 'Main collection', malaysia: 'Malaysia' };
+async function readyPage(c) {
+  const all = await readyList(c), made = all.filter((r) => r.made), have = new Set(all.map((r) => r.slug));
+  const todo = STARTER.filter(([slug]) => !have.has(slug)).map(([slug, title, section, prompt]) => ({ slug, title, section, prompt }));
+  const count = (sec) => all.filter((r) => r.section === sec).length;
+  const cards = made.map((r) => `<div class="rcard"><img src="${r.img}" alt="" loading="lazy"><b>${esc(r.title)}</b><span class="st">${esc(SECTIONS[r.section] || r.section)}</span><form method="post" action="/admin/ready/${r.slug}/delete" onsubmit="return confirm('Remove this design from the shop?')"><button class="btn ghost sm">Remove</button></form></div>`).join('');
+  return page(c, 'Ready-made designs', `<div class="top"><h1>Ready-made designs</h1></div>
+<p class="sub">The shop shows ${count('')} designs in the main collection and ${count('malaysia')} in the Malaysia section. ${all.length - made.length} of them came with the site; the rest are made here with the image service. Each one you make uses one picture from your image account.</p>
+${todo.length ? `<div class="card"><h2>Starter set</h2><p class="sub">${todo.length} prepared designs are not made yet (${todo.filter((t) => !t.section).length} for the main collection, ${todo.filter((t) => t.section).length} Malaysia themed). They are made one at a time; keep this page open until it finishes.</p><div class="inline"><button class="btn go" id="starter" type="button">Make the starter set (${todo.length} pictures)</button><span id="prog" class="st" role="status"></span></div></div>` : ''}
+<div class="card"><h2>Make one design</h2><form id="one"><div class="fields">
+<label>Title shown in the shop<input name="title" maxlength="40" required></label>
+<label>Section<select name="section"><option value="">Main collection</option><option value="malaysia">Malaysia</option></select></label>
+<label class="wide">What it shows, with any words in quotation marks<textarea name="prompt" maxlength="500" rows="3" style="width:100%" required placeholder="A red hibiscus flower with green leaves, with the word 'Malaysia'."></textarea></label></div>
+<div class="inline" style="margin-top:12px"><button class="btn go">Make this design</button><span id="onemsg" class="st" role="status"></span></div></form></div>
+<div class="card"><h2>Made here</h2>${cards ? `<div class="rgrid">${cards}</div><p class="st" style="margin-top:12px">Not happy with one? Remove it and make it again; every try comes out different.</p>` : '<p class="sub">Nothing yet.</p>'}</div>
+<style>.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}.rcard{display:grid;gap:6px;justify-items:start}.rcard img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:16px;background:#f2f4ee}</style>
+<script>
+const TODO = ${JSON.stringify(todo).replace(/</g, '\\u003c')};
+const make = async (d) => { const r = await fetch('/admin/ready/make', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) }); const j = await r.json().catch(() => ({ error: 'The server did not answer.' })); if (!j.ok) throw new Error(j.error || 'Could not make it.'); };
+const sb = document.getElementById('starter');
+if (sb) sb.onclick = async () => {
+  sb.disabled = true; const prog = document.getElementById('prog'); let done = 0; const failed = [];
+  for (const d of TODO) { prog.textContent = 'Making ' + (done + failed.length + 1) + ' of ' + TODO.length + ': ' + d.title + '…'; try { await make(d); done++; } catch (e) { failed.push(d.title + ' (' + e.message + ')'); } }
+  if (failed.length) { prog.textContent = done + ' made. Not made: ' + failed.join('; ') + '. Press the button again to retry those.'; sb.disabled = false; } else location.reload();
+};
+document.getElementById('one').onsubmit = async (e) => {
+  e.preventDefault(); const f = e.target, msg = document.getElementById('onemsg'), b = f.querySelector('button'); b.disabled = true; msg.textContent = 'Making it… up to a minute.';
+  try { await make({ title: f.title.value, section: f.section.value, prompt: f.prompt.value }); location.reload(); } catch (err) { msg.textContent = err.message; b.disabled = false; }
+};
+</script>`);
+}
+
+async function readyMake(c) {
+  const b = await c.req.json().catch(() => ({}));
+  const title = cleanText(b.title, 40), prompt = cleanText(b.prompt, 500), section = SECTIONS[b.section] ? b.section : '';
+  const slug = (/^[a-z0-9-]{2,40}$/.test(b.slug || '') ? b.slug : title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')).slice(0, 40);
+  if (title.length < 2 || slug.length < 2) return json({ error: 'Please give the design a title.' }, 400);
+  if (prompt.length < 10) return json({ error: 'Please describe what the design shows.' }, 400);
+  if ((await readyList(c)).some((r) => r.slug === slug)) return json({ error: 'A design with that title already exists. Remove it first, or use another title.' }, 400);
+  try { const r = await makeReady(c, { slug, title, section, prompt }); return json(r, r.ok ? 200 : 502); }
+  catch (e) { console.log('ready make failed', e?.stack || e); return json({ error: 'The image service did not answer. Please try again.' }, 502); }
+}
+
 // ---------- Routes ----------
 
 export async function adminRoutes(c) {
@@ -314,6 +360,9 @@ export async function adminRoutes(c) {
   }
   if (path === '/admin/messages') return messages(c);
   if ((m = path.match(/^\/admin\/message\/(\d+)\/(done|open)$/)) && post) { await c.q('UPDATE messages SET done = ? WHERE id = ?', m[2] === 'done' ? 1 : 0, parseInt(m[1])); return back('/admin/messages'); }
+  if (path === '/admin/ready') return readyPage(c);
+  if (path === '/admin/ready/make' && post) return readyMake(c);
+  if ((m = path.match(/^\/admin\/ready\/([a-z0-9-]{2,40})\/delete$/)) && post) { await c.q('DELETE FROM ready WHERE slug = ?', m[1]); await env.KV.delete(`rdy:${m[1]}`); return back('/admin/ready'); }
   if (path === '/admin/settings') return post ? saveSettings(c) : settingsPage(c, url.searchParams.has('saved'));
   return new Response('Not found', { status: 404 });
 }

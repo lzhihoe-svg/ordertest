@@ -23,8 +23,9 @@ const shop = {
   wa: (text) => 'https://wa.me/' + (shop.cfg?.whatsapp || '60122385365') + (text ? '?text=' + encodeURIComponent(text) : ''),
   show(msg, text) { msg.textContent = text; msg.classList.add('show'); },
   // A grid of ready-made designs: picture and title. Tapping one takes it to the keychain page to order.
-  async readyGrid(box, limit) {
-    const { ready } = await shop.api('/api/ready');
+  async readyGrid(box, limit, section) {
+    let { ready } = await shop.api('/api/ready');
+    if (section != null) ready = ready.filter((r) => r.section === section);
     box.replaceChildren(...ready.slice(0, limit || ready.length).map((r) => el('a', { className: 'shot', href: '/keychain?ready=' + r.slug },
       el('img', { src: r.img, width: 720, height: 720, loading: 'lazy', alt: r.title + ' acrylic keychain' }), el('h3', { textContent: r.title }))));
     return ready.length;

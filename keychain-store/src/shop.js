@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS orders(no TEXT PRIMARY KEY, user_id TEXT, created TEX
 CREATE INDEX IF NOT EXISTS orders_user ON orders(user_id, created);
 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT, created TEXT, name TEXT, email TEXT, phone TEXT, message TEXT, done INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS ready(slug TEXT PRIMARY KEY, title TEXT, section TEXT DEFAULT '', prompt TEXT, mime TEXT, created TEXT);
 CREATE TABLE IF NOT EXISTS counters(k TEXT PRIMARY KEY, n INTEGER);
 `;
 
@@ -412,18 +413,54 @@ async function picture(c, { idea, changes = [], parent = null, source = null, ch
 
 // A ready-made design chosen from the shop. It becomes one of the customer's own designs, so it can be
 // ordered, changed or bought in Full HD like any other. Picking one is free and uses no changes.
+// The whole ready-made catalogue: the pictures that ship with the site, then the ones made in the back end.
+export async function readyList(c) {
+  const made = await c.q('SELECT slug, title, section FROM ready ORDER BY created');
+  return [...READY.map(([slug, title]) => ({ slug, title, section: '', img: `/photos/${slug}.jpg` })), ...made.map((r) => ({ slug: r.slug, title: r.title, section: r.section || '', img: `/img/ready-${r.slug}.jpg`, made: true }))];
+}
+
+// Makes one ready-made design with the image service and keeps its picture for good. Used by the back end.
+export async function makeReady(c, { slug, title, section, prompt }) {
+  const S = await settings(c);
+  let bytes, mime = 'image/jpeg';
+  if (!connected(c.env)) ({ bytes, mime } = demoPicture(prompt, []));
+  else {
+    const r = await readImage(await newImage(c.env, buildPrompt(prompt, S.houseRules)));
+    if (r.error) return { error: (await r.error.json()).error };
+    bytes = decode(r.b64);
+  }
+  await c.env.KV.put(`rdy:${slug}`, bytes, { metadata: { mime } });
+  await c.q('INSERT INTO ready(slug, title, section, prompt, mime, created) VALUES(?,?,?,?,?,?) ON CONFLICT(slug) DO UPDATE SET title=excluded.title, section=excluded.section, prompt=excluded.prompt, mime=excluded.mime',
+    slug, title, section, prompt, mime, new Date().toISOString());
+  return { ok: true, slug };
+}
+
+async function readyImage(c, slug) {
+  const { value, metadata } = await c.env.KV.getWithMetadata(`rdy:${slug}`, 'arrayBuffer');
+  if (!value) return new Response('Not found', { status: 404 });
+  return new Response(value, { headers: { 'content-type': metadata?.mime || 'image/jpeg', 'cache-control': 'public, max-age=3600' } });
+}
+
 async function readyPick(c, b) {
-  const item = READY.find(([slug]) => slug === b.slug);
-  if (!item) return json({ error: 'That design was not found.' }, 404);
+  const item = READY.find(([slug]) => slug === b.slug), made = item ? null : await c.one('SELECT slug, title FROM ready WHERE slug = ?', String(b.slug || ''));
+  if (!item && !made) return json({ error: 'That design was not found.' }, 404);
+  if (made) return readyTake(c, made.slug, made.title, await c.env.KV.get(`rdy:${made.slug}`, 'arrayBuffer'));
+  return readyTake(c, item[0], item[1], null);
+}
+async function readyTake(c, slug, title, bytes) {
+  const item = [slug, title];
   const user = await ensureUser(c), parent = `ready:${item[0]}`;
   const had = await c.one('SELECT * FROM designs WHERE user_id = ? AND parent = ?', user.id, parent);
   if (had) { // already taken, and its picture is still kept
     const kept = await c.env.KV.get(`wm:${had.id}`, 'stream');
     if (kept) { kept.cancel(); return json({ design: designOut(had, c.url.origin) }); }
   }
-  const r = await c.env.ASSETS.fetch(new Request(new URL(`/photos/${item[0]}.jpg`, c.url)));
-  if (!r.ok) return json({ error: 'That design is not available right now.' }, 404);
-  const bytes = await r.arrayBuffer(), id = newId();
+  if (!bytes) {
+    const r = await c.env.ASSETS.fetch(new Request(new URL(`/photos/${item[0]}.jpg`, c.url)));
+    if (!r.ok) return json({ error: 'That design is not available right now.' }, 404);
+    bytes = await r.arrayBuffer();
+  }
+  const id = newId();
   await Promise.all([
     c.env.KV.put(`img:${id}`, bytes, { expirationTtl: IMAGE_TTL, metadata: { mime: 'image/jpeg' } }),
     c.env.KV.put(`wm:${id}`, bytes, { expirationTtl: IMAGE_TTL }),
@@ -729,7 +766,7 @@ async function api(c) {
     if (path === '/api/track') return track(c, b);
     return json({ error: 'Not found.' }, 404);
   }
-  if (path === '/api/ready') return json({ ready: READY.map(([slug, title]) => ({ slug, title, img: `/photos/${slug}.jpg` })) });
+  if (path === '/api/ready') return json({ ready: await readyList(c) });
   if (path === '/api/cart') return json(await cartView(c));
   if (path === '/api/designs') {
     const rows = c.user ? await c.q('SELECT * FROM designs WHERE user_id = ? ORDER BY created DESC LIMIT 60', c.user.id) : [];
@@ -760,6 +797,7 @@ export default {
       const path = url.pathname;
       if (path.startsWith('/api/')) { c.user = await loadUser(c); res = await api(c); }
       else if (path === '/admin' || path.startsWith('/admin/')) res = await adminRoutes(c);
+      else if ((m = path.match(/^\/img\/ready-([a-z0-9-]{2,40})\.jpg$/))) res = await readyImage(c, m[1]);
       else if ((m = path.match(/^\/img\/([a-z0-9]{12})\.jpg$/))) res = await image(c, m[1]);
       else if ((m = path.match(/^\/d\/([a-z0-9]{12})$/))) res = await designPage(c, m[1]);
       else return env.ASSETS.fetch(req);

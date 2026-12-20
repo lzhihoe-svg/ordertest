@@ -1,9 +1,15 @@
 <!-- title: Ready-made acrylic keychain designs · Keychain Studio | desc: Pick a ready-made acrylic keychain design, choose your size and quantity, and order. Or change the name and details to make it yours. -->
 <main class="page">
   <div class="head"><h1>Ready-made designs</h1><p class="lead">Pick one and order it as it is, or change the name and details to make it yours.</p></div>
-  <div class="shots-grid flat" id="grid"></div>
+  <nav class="jump" id="jump" hidden aria-label="Sections"><a class="btn sm" href="#collection">The collection</a><a class="btn sm" href="#malaysia">Malaysia</a></nav>
+  <div class="shots-grid flat" id="collection"></div>
+  <section id="malaysia" hidden style="scroll-margin-top:24px">
+    <div class="head" style="margin-top:clamp(48px,7vw,88px)"><h2 style="font-size:clamp(26px,4.4vw,40px)">Malaysia</h2><p class="lead">For Merdeka, Hari Malaysia and anyone proud of home.</p></div>
+    <div class="shots-grid flat" id="mgrid"></div>
+  </section>
   <p class="center" style="margin-top:56px"><a class="btn go big" href="/design">Design your own, free</a></p>
 </main>
 <script>
-shop.readyGrid($('grid')).catch((e) => $('grid').append(el('p', { className: 'muted', textContent: e.message })));
+shop.readyGrid($('collection'), 0, '').catch((e) => $('collection').append(el('p', { className: 'muted', textContent: e.message })));
+shop.readyGrid($('mgrid'), 0, 'malaysia').then((n) => { $('malaysia').hidden = $('jump').hidden = !n; }).catch(() => {});
 </script>
