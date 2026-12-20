@@ -159,7 +159,7 @@ textarea.flash{animation:flash .8s var(--ease)}
   .stage{order:2;justify-self:end}
   .said{margin:-48px auto 0 clamp(-48px,-3vw,-16px);font-size:clamp(14.5px,1.5vw,16.5px);border-radius:22px 22px 22px 6px}
 }
-@media(max-width:699px){.hero h1{font-size:clamp(38px,11vw,54px)}.stage{max-width:none}.said{min-height:0;width:auto;margin:-30px 12px 0;font-size:14.5px}.hero{padding-top:4px;gap:20px}.hero .lead{margin-top:12px}.hero-acts{margin-top:20px}}
+@media(max-width:699px){.hero h1{font-size:clamp(38px,11vw,54px)}.stage{max-width:none}.said{min-height:0;width:auto;margin:10px 0 0;font-size:14.5px;border-radius:20px}.hero{padding-top:4px;gap:20px}.hero .lead{margin-top:12px}.hero-acts{margin-top:20px}}
 
 .shelf{margin-top:clamp(40px,4.2vw,60px)}
 .shelf h2,.ask h2{font-size:clamp(28px,5vw,46px);letter-spacing:-.035em}
